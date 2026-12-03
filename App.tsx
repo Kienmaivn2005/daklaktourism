@@ -209,6 +209,7 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [initialSyncComplete, setInitialSyncComplete] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [articleSyncError, setArticleSyncError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -241,10 +242,18 @@ export default function App() {
       try {
         const catalog = await fetchLiveCatalog();
         if (active) {
-          setItems(catalog.items);
+          setItems(
+            catalog.catalogSyncError
+              ? [
+                  ...fallbackCatalog,
+                  ...catalog.items.filter((item) => item.category === 'article'),
+                ]
+              : catalog.items,
+          );
           setLocations(catalog.locations);
-          setIsLive(true);
-          setSyncError('');
+          setIsLive(!catalog.catalogSyncError);
+          setSyncError(catalog.catalogSyncError ?? '');
+          setArticleSyncError(catalog.articleSyncError ?? '');
           setLastUpdated(catalog.updatedAt ?? new Date().toISOString());
         }
       } catch {
@@ -392,6 +401,7 @@ export default function App() {
   const syncBanner = (
     <SyncBanner
       isLive={isLive}
+      hasLiveArticles={items.some((item) => item.category === 'article')}
       syncing={syncing}
       lastUpdated={lastUpdated}
       error={syncError}
@@ -419,8 +429,10 @@ export default function App() {
           title="Chưa có nội dung phù hợp"
           message={
             emptyMessage ??
-            (isLive && screen === 'browse' && category === 'article'
-              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
+            (screen === 'browse' && category === 'article'
+              ? articleSyncError
+                ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
+                : 'Chưa có bài viết công khai trên WordPress.'
               : isLive
                 ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
                 : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.')
@@ -604,7 +616,7 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
 
-      {(isLive || items.some((item) => item.category === 'article')) && (
+      {(isLive || items.some((item) => item.category === 'article') || articleSyncError) && (
         <>
           <SectionHeading
             title="Cẩm nang & bài viết"
@@ -615,9 +627,9 @@ export default function App() {
           {renderCards(
             items.filter((item) => item.category === 'article').slice(0, 8),
             true,
-            isLive
-              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
-              : undefined,
+            articleSyncError
+              ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
+              : 'Chưa có bài viết công khai trên WordPress.',
           )}
         </>
       )}
@@ -1414,12 +1426,14 @@ function GuestCounter({
 
 function SyncBanner({
   isLive,
+  hasLiveArticles,
   syncing,
   lastUpdated,
   error,
   onRefresh,
 }: {
   isLive: boolean;
+  hasLiveArticles: boolean;
   syncing: boolean;
   lastUpdated: string | null;
   error: string;
@@ -1430,14 +1444,20 @@ function SyncBanner({
       <View style={styles.syncIndicator} />
       <View style={styles.syncCopy}>
         <Text style={styles.syncTitle}>
-          {isLive ? 'Đang kết nối nội dung website' : 'Dữ liệu live chưa được bật'}
+          {isLive
+            ? 'Đang kết nối nội dung website'
+            : hasLiveArticles
+              ? 'Bài viết đã đồng bộ từ WordPress'
+              : 'Dữ liệu live chưa được bật'}
         </Text>
         <Text style={styles.syncDescription}>
           {error
-            ? `${error}${isLive ? '' : ' Nếu chưa cài plugin, hãy kích hoạt Dak Lak Tourism Mobile Catalog API trên WordPress.'}`
+            ? `${error}${hasLiveArticles ? ' Bài viết vẫn được lấy trực tiếp từ WordPress.' : ' Cần kích hoạt plugin Catalog để đồng bộ tour, điểm đến và dịch vụ.'}`
             : isLive
               ? `Tự kiểm tra cập nhật mỗi 5 phút${lastUpdated ? ` · ${formatUpdatedAt(lastUpdated)}` : ''}`
-              : 'Đang hiển thị danh sách dự phòng. Cài plugin WordPress trong thư mục wordpress-plugin để đồng bộ.'}
+              : hasLiveArticles
+                ? 'Tour và dịch vụ đang dùng dữ liệu dự phòng; bài viết được cập nhật tự động.'
+                : 'Đang hiển thị danh sách dự phòng. Cần plugin WordPress để đồng bộ tour, điểm đến và dịch vụ.'}
         </Text>
       </View>
       <Pressable

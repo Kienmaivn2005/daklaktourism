@@ -21,35 +21,17 @@ tải dữ liệu, ảnh và mở trang đặt tour chính thức.
 ## Đồng bộ nội dung WordPress
 
 Ứng dụng tải nội dung khi mở app và tự làm mới mỗi 5 phút; trong các trang danh
-mục có nút **Đồng bộ** để cập nhật ngay. Bài viết đồng bộ là bài WordPress công
-khai ở trạng thái **Đã xuất bản** (không phải bản nháp). Nên đặt ảnh đại diện để
-app dùng đúng ảnh bài viết. Để nội dung mới/sửa trên WordPress xuất hiện trong app:
+mục có nút **Đồng bộ** để cập nhật ngay. Bài viết WordPress được lấy từ REST API
+công khai `/wp-json/wp/v2/posts`; vì vậy không cần cài plugin riêng chỉ để đồng
+bộ bài viết. Bài phải ở trạng thái **Đã xuất bản**. App lấy ảnh đại diện, hoặc
+ảnh đầu tiên trong nội dung nếu chưa có ảnh đại diện.
 
-1. Tạo file ZIP có thư mục gốc `daklak-tourism-mobile-api` (trên Windows, chạy
-   ở thư mục dự án):
-
-   ```powershell
-   $stage = Join-Path $env:TEMP ('daklak-tourism-' + [guid]::NewGuid())
-   $plugin = Join-Path $stage 'daklak-tourism-mobile-api'
-   New-Item -ItemType Directory -Path $plugin | Out-Null
-   Copy-Item .\wordpress-plugin\daklak-tourism-mobile-api.php $plugin
-   Compress-Archive -Path $plugin -DestinationPath .\daklak-tourism-mobile-api-v1.1.1.zip -Force
-   Remove-Item -LiteralPath $stage -Recurse -Force
-   ```
-
-2. Trong trang quản trị WordPress, vào **Plugins → Add New Plugin → Upload
-   Plugin**, chọn file `daklak-tourism-mobile-api-v1.1.1.zip`, cài đặt rồi
-   kích hoạt. Nếu có bản cũ hoặc bản trùng, hãy tắt và xóa bản cũ trước khi cài.
-3. Mở `https://testweb.daklaktourism.com/wp-json/daklak-tourism/v1/catalog`.
-   Endpoint trả danh sách nội dung công khai để xác nhận plugin đã hoạt động.
-4. Mở app và nhấn **Đồng bộ**. Nếu website có cache, xóa cache sau khi kích hoạt
-   plugin.
-
-Plugin chỉ đọc các bài đăng du lịch công khai, bài viết WordPress và taxonomy
-công khai; không thay đổi website hoặc dữ liệu WordPress. Bài viết xuất hiện
-trong mục **Bài viết** của app và được lấy từ endpoint cùng dữ liệu website.
-Khi API chưa được cài/kích hoạt, app dùng danh sách dự phòng trong `catalog.ts`.
-Website phải cho phép truy cập endpoint công khai để app web có thể đồng bộ.
+Plugin **Dak Lak Tourism Mobile Catalog API** vẫn cung cấp tour, khách sạn,
+điểm đến và dịch vụ dạng custom post type. Nếu plugin chưa hoạt động, app vẫn
+lấy bài viết trực tiếp; các danh mục còn lại sẽ dùng dữ liệu dự phòng cho tới
+khi plugin hoạt động. Nếu catalog chưa trả bài viết, app cũng tự lấy bài từ REST
+API mặc định của WordPress. API bài viết phải cho phép truy cập công khai từ
+ứng dụng.
 
 ## Chạy thử trên iPhone
 
