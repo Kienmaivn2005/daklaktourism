@@ -20,7 +20,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.daklaktourism.app",
-      "supportsTablet": true
+      "supportsTablet": false
     },
     "android": {
       "package": "com.daklaktourism.app",

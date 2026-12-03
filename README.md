@@ -1,18 +1,22 @@
 # Đắk Lắk Tourism
 
-Ứng dụng Expo cho iOS, Android và web. Giao diện hiển thị danh mục điểm đến,
-khách sạn, tour, hoạt động và dịch vụ; có tìm kiếm, lọc theo dữ liệu website,
-sắp xếp, yêu thích và luồng tìm kiếm/đặt chỗ dẫn tới website chính thức.
+Ứng dụng Expo dọc, thiết kế dành riêng cho điện thoại iOS và Android. App hiển
+thị điểm đến, khách sạn, tour, hoạt động, dịch vụ và bài viết; có tìm kiếm, lọc,
+sắp xếp, yêu thích và luồng đặt tour qua website chính thức. Bản web trên Vercel
+là bản xem trước điện thoại; màn hình rộng hơn 720 px sẽ được nhắc mở bằng điện
+thoại.
 
-## Chạy thử trên máy tính
+## Xem trước giao diện điện thoại
 
 ```sh
 npm install
 npm run web
 ```
 
-Expo mở bản xem trước tại địa chỉ localhost. App cần Internet để tải ảnh và
-mở thông tin chi tiết trên website.
+Expo mở bản xem trước tại địa chỉ localhost. Thu nhỏ cửa sổ trình duyệt còn
+720 px hoặc ít hơn để xem giao diện mobile. Để dùng trên điện thoại, chạy
+`npm run ios:device` hoặc Expo Go theo hướng dẫn bên dưới. App cần Internet để
+tải dữ liệu, ảnh và mở trang đặt tour chính thức.
 
 ## Đồng bộ nội dung WordPress
 

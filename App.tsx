@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 import {
   activities,
@@ -31,7 +32,7 @@ import {
 import { fetchLiveCatalog } from './catalog-api';
 
 type Screen = 'home' | 'browse' | 'search' | 'saved';
-type BookingKind = 'hotel' | 'tour' | 'activity' | 'service' | 'car';
+type BookingKind = 'tour';
 type SortOrder = 'recommended' | 'recent' | 'name-asc' | 'price-asc' | 'price-desc';
 
 const categoryLabels: Record<CatalogCategory, string> = {
@@ -51,14 +52,6 @@ const categoryIcons: Record<CatalogCategory, string> = {
   service: '↗',
   article: '▤',
 };
-
-const bookingTabs: Array<{ kind: BookingKind; label: string; icon: string }> = [
-  { kind: 'hotel', label: 'Khách sạn', icon: '⌂' },
-  { kind: 'tour', label: 'Tour', icon: '✦' },
-  { kind: 'activity', label: 'Hoạt động', icon: '◉' },
-  { kind: 'service', label: 'Dịch vụ', icon: '◇' },
-  { kind: 'car', label: 'Thuê xe', icon: '↗' },
-];
 
 const experienceCategories: CatalogCategory[] = ['tour', 'activity', 'service'];
 
@@ -100,19 +93,7 @@ const browseCategories: Array<{
 ];
 
 const bookingPaths: Record<BookingKind, string> = {
-  hotel: '/luu-tru/khach-san/',
   tour: '/tours/',
-  activity: '/hoat-dong/hoat-dong-du-lich/',
-  service: '/dich-vu/dich-vu-du-lich/',
-  car: '/',
-};
-
-const bookingTaxonomies: Record<BookingKind, RegExp> = {
-  hotel: /hotel.?theme/i,
-  tour: /tour.?type/i,
-  activity: /duration/i,
-  service: /amenit/i,
-  car: /category.?cars/i,
 };
 
 function facetKey(facet: CatalogFacet): string {
@@ -177,19 +158,12 @@ function buildBookingUrl(input: {
   locationName: string;
   locationId: number | null;
   startDate: string;
-  endDate: string;
-  rooms: number;
   adults: number;
-  children: number;
-  pickupTime: string;
-  dropoffTime: string;
   facet: CatalogFacet | null;
 }): string {
   const params = new URLSearchParams();
   const start = websiteDate(input.startDate);
-  const end = websiteDate(input.endDate);
   const startRange = websiteDateRange(input.startDate);
-  const endRange = websiteDateRange(input.endDate);
 
   if (input.locationName.trim()) {
     params.set('location_name', input.locationName.trim());
@@ -200,28 +174,9 @@ function buildBookingUrl(input: {
   if (input.facet) {
     params.set(`taxonomy[${input.facet.taxonomy}]`, String(input.facet.id));
   }
-
-  if (input.kind === 'car') {
-    if (start) params.set('pick-up-date', start);
-    if (end) params.set('drop-off-date', end);
-    params.set('pick-up-time', input.pickupTime);
-    params.set('drop-off-time', input.dropoffTime);
-  } else {
-    if (start) params.set('start', start);
-    if (end) params.set('end', end);
-    if (startRange && endRange) {
-      params.set('date', `${startRange}-${endRange}`);
-    }
-    if (input.kind === 'hotel') {
-      params.set('room_num_search', String(input.rooms));
-      params.set('adult_number', String(input.adults));
-      params.set('child_number', String(input.children));
-    }
-    if (input.kind === 'service') {
-      params.set('adult_number', String(input.adults));
-      params.set('child_number', String(input.children));
-    }
-  }
+  if (start) params.set('start', start);
+  if (startRange) params.set('date', `${startRange}-${startRange}`);
+  params.set('adult_number', String(input.adults));
 
   const query = params.toString();
   return `${siteUrl}${bookingPaths[input.kind]}${query ? `?${query}` : ''}`;
@@ -252,8 +207,14 @@ export default function App() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [minStars, setMinStars] = useState(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
+    if (width > 720) {
+      setInitialSyncComplete(true);
+      return;
+    }
+
     let active = true;
     let loading = false;
 
@@ -289,7 +250,11 @@ export default function App() {
       active = false;
       clearInterval(interval);
     };
-  }, [refreshKey]);
+  }, [refreshKey, width]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [category, screen]);
 
   const allFacets = useMemo(() => uniqueFacets(items), [items]);
   const filteredItems = useMemo(() => {
@@ -460,10 +425,11 @@ export default function App() {
             <CatalogCard
               key={item.id}
               item={item}
-              width={width >= 960 ? 286 : Math.min(width * 0.74, 310)}
+              width={Math.min(width * 0.84, 360)}
               isSaved={favorites.includes(item.id)}
               onPress={() => setSelectedItem(item)}
               onToggleSaved={() => toggleFavorite(item.id)}
+              onBook={() => void openWebsite(item.href)}
             />
           ))}
         </ScrollView>
@@ -476,10 +442,11 @@ export default function App() {
           <CatalogCard
             key={item.id}
             item={item}
-            width={cardWidth}
+            width={item.category === 'tour' ? '100%' : cardWidth}
             isSaved={favorites.includes(item.id)}
             onPress={() => setSelectedItem(item)}
             onToggleSaved={() => toggleFavorite(item.id)}
+            onBook={() => void openWebsite(item.href)}
           />
         ))}
       </View>
@@ -490,13 +457,13 @@ export default function App() {
     <>
       <ImageBackground
         source={{ uri: heroImage }}
-        style={[styles.hero, { height: width >= 960 ? 410 : width >= 600 ? 330 : 270 }]}
+        style={[styles.hero, { height: width >= 600 ? 410 : 360 }]}
         imageStyle={styles.heroImage}
         resizeMode="cover"
       >
         <View style={[styles.heroShade, width < 760 && styles.heroShadeMobile]}>
           <View style={[styles.heroCopy, width < 760 && styles.heroCopyMobile]}>
-            <Text style={styles.heroEyebrow}>ĐẮK LẮK · TÂY NGUYÊN</Text>
+            <Text style={styles.heroEyebrow}>BUÔN MA THUỘT · ĐẮK LẮK</Text>
             <Text
               style={[
                 styles.heroTitle,
@@ -504,17 +471,17 @@ export default function App() {
                 isWide && styles.heroTitleWide,
               ]}
             >
-              Chạm vào đại ngàn
+              Chạm vào{"\n"}đại ngàn.
             </Text>
             <Text style={styles.heroSubtitle}>
-              Tour bản địa, trải nghiệm thật và dịch vụ trọn hành trình.
+              Cà phê thơm, rừng xanh và những hành trình mang chất Tây Nguyên.
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => openCategory('tour')}
               style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]}
             >
-              <Text style={styles.heroButtonText}>Khám phá tour</Text>
+              <Text style={styles.heroButtonText}>Chọn tour của bạn</Text>
               <Text style={styles.heroButtonArrow}>→</Text>
             </Pressable>
           </View>
@@ -530,7 +497,13 @@ export default function App() {
       <View style={styles.bookingWrap}>
         <BookingSearch
           locations={locations}
-          facets={allFacets}
+          facets={allFacets.filter((facet) =>
+            items.some(
+              (item) =>
+                item.category === 'tour' &&
+                (item.facets ?? []).some((value) => facetKey(value) === facetKey(facet)),
+            ),
+          )}
           fallbackLocations={destinations.map((item) => ({
             id: 0,
             name: item.title,
@@ -540,35 +513,56 @@ export default function App() {
         />
       </View>
 
-      {syncBanner}
-
-      <View style={styles.quickCategories}>
-        {browseCategories.map((entry) => (
-          <QuickCategory
-            key={entry.category}
-            icon={categoryIcons[entry.category]}
-            title={entry.title}
-            count={items.filter((item) => item.category === entry.category).length}
-            onPress={() => openCategory(entry.category)}
-          />
-        ))}
+      <View style={styles.trustRow}>
+        <View style={styles.trustItem}>
+          <Text style={styles.trustIcon}>✦</Text>
+          <Text style={styles.trustText}>Tour bản địa</Text>
+        </View>
+        <View style={styles.trustItem}>
+          <Text style={styles.trustIcon}>✓</Text>
+          <Text style={styles.trustText}>Đặt chính thức</Text>
+        </View>
+        <View style={styles.trustItem}>
+          <Text style={styles.trustIcon}>☎</Text>
+          <Text style={styles.trustText}>Tư vấn nhanh</Text>
+        </View>
       </View>
 
       <SectionHeading
-        title="Tour khám phá Đắk Lắk"
-        subtitle="Chọn hành trình phù hợp, bắt đầu chuyến đi đáng nhớ."
+        title="Tour được yêu thích"
+        subtitle="Hành trình thật, đặt chỗ trực tiếp trên website chính thức."
         action="Tất cả tour"
         onAction={() => openCategory('tour')}
       />
       {renderCards(items.filter((item) => item.category === 'tour').slice(0, 8), true)}
 
+      <View style={styles.discoverBlock}>
+        <Text style={styles.discoverEyebrow}>ĐI THEO CÁCH CỦA BẠN</Text>
+        <Text style={styles.discoverTitle}>Khám phá thêm</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryChips}
+        >
+          {browseCategories.map((entry) => (
+            <CategoryChip
+              key={entry.category}
+              icon={categoryIcons[entry.category]}
+              title={entry.category === 'activity' ? 'Trải nghiệm' : entry.title}
+              count={items.filter((item) => item.category === entry.category).length}
+              onPress={() => openCategory(entry.category)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+
       <SectionHeading
-        title="Dịch vụ du lịch"
-        subtitle="Mọi tiện ích cần thiết, sẵn sàng đồng hành cùng bạn."
-        action="Xem dịch vụ"
-        onAction={() => openCategory('service')}
+        title="Điểm đến nổi bật"
+        subtitle="Bắt đầu từ những nơi làm nên nét riêng của vùng đất này."
+        action="Xem tất cả"
+        onAction={() => openCategory('destination')}
       />
-      {renderCards(items.filter((item) => item.category === 'service').slice(0, 8), true)}
+      {renderCards(items.filter((item) => item.category === 'destination').slice(0, 8), true)}
 
       <SectionHeading
         title="Trải nghiệm bản địa"
@@ -578,11 +572,27 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'activity').slice(0, 8), true)}
 
+      <SectionHeading
+        title="Dịch vụ đồng hành"
+        subtitle="Xe, lưu trú và tiện ích cho chuyến đi trọn vẹn."
+        action="Xem dịch vụ"
+        onAction={() => openCategory('service')}
+      />
+      {renderCards(items.filter((item) => item.category === 'service').slice(0, 8), true)}
+
+      <SectionHeading
+        title="Nghỉ ngơi thật trọn vẹn"
+        subtitle="Chọn nơi lưu trú phù hợp cho chuyến đi."
+        action="Tất cả khách sạn"
+        onAction={() => openCategory('hotel')}
+      />
+      {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
+
       {(isLive || items.some((item) => item.category === 'article')) && (
         <>
           <SectionHeading
             title="Cẩm nang & bài viết"
-            subtitle="Kinh nghiệm, điểm đến và câu chuyện du lịch mới nhất."
+            subtitle="Kinh nghiệm, điểm đến và câu chuyện mới nhất."
             action="Tất cả bài viết"
             onAction={() => openCategory('article')}
           />
@@ -595,22 +605,6 @@ export default function App() {
           )}
         </>
       )}
-
-      <SectionHeading
-        title="Điểm đến được yêu thích"
-        subtitle="Những nơi đáng để bắt đầu hành trình."
-        action="Xem tất cả"
-        onAction={() => openCategory('destination')}
-      />
-      {renderCards(items.filter((item) => item.category === 'destination').slice(0, 8), true)}
-
-      <SectionHeading
-        title="Nghỉ ngơi thật trọn vẹn"
-        subtitle="Chọn nơi lưu trú phù hợp cho chuyến đi."
-        action="Tất cả khách sạn"
-        onAction={() => openCategory('hotel')}
-      />
-      {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
     </>
   );
 
@@ -718,6 +712,25 @@ export default function App() {
     );
   };
 
+  if (width > 720) {
+    return (
+      <SafeAreaView style={styles.mobileOnlyScreen}>
+        <StatusBar barStyle="dark-content" />
+        <Image
+          source={require('./assets/brand-logo.png')}
+          style={styles.mobileOnlyLogo}
+          resizeMode="contain"
+        />
+        <Text style={styles.mobileOnlyIcon}>✦</Text>
+        <Text style={styles.mobileOnlyTitle}>Đắk Lắk trong tầm tay</Text>
+        <Text style={styles.mobileOnlyCopy}>
+          Ứng dụng được thiết kế dành riêng cho điện thoại. Hãy mở trang này trên iPhone
+          hoặc Android để khám phá và đặt tour.
+        </Text>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
@@ -761,6 +774,7 @@ export default function App() {
         </View>
 
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.scrollContent,
@@ -783,27 +797,21 @@ export default function App() {
           <View style={styles.bottomNavigation}>
             <NavigationButton
               icon="⌂"
-              label="Trang chủ"
+              label="Khám phá"
               active={screen === 'home'}
               onPress={() => setScreen('home')}
+            />
+            <NavigationButton
+              icon="✦"
+              label="Đặt tour"
+              active={screen === 'browse' && category === 'tour'}
+              onPress={() => openCategory('tour')}
             />
             <NavigationButton
               icon="⌖"
               label="Điểm đến"
               active={screen === 'browse' && category === 'destination'}
               onPress={() => openCategory('destination')}
-            />
-            <NavigationButton
-              icon="▣"
-              label="Lưu trú"
-              active={screen === 'browse' && category === 'hotel'}
-              onPress={() => openCategory('hotel')}
-            />
-            <NavigationButton
-              icon="✦"
-              label="Trải nghiệm"
-              active={screen === 'browse' && ['tour', 'activity', 'service'].includes(category)}
-              onPress={() => openCategory('tour')}
             />
             <NavigationButton
               icon="♡"
@@ -858,49 +866,80 @@ export default function App() {
           />
           {selectedItem && (
             <View style={[styles.detailSheet, isWide && styles.detailSheetWide]}>
-              <View style={styles.sheetHandle} />
-              <Image
-                source={{ uri: selectedItem.image }}
-                style={[styles.detailImage, { height: width >= 960 ? 340 : 230 }]}
-                resizeMode="cover"
-              />
-              <View style={styles.detailContent}>
-                <View style={styles.detailHeadingRow}>
-                  <Text style={styles.detailCategory}>
-                    {categoryLabels[selectedItem.category]}
+              <ScrollView
+                style={styles.detailScroll}
+                contentContainerStyle={styles.detailScrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.sheetHandle} />
+                <Image
+                  source={{ uri: selectedItem.image }}
+                  style={styles.detailImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.detailContent}>
+                  <View style={styles.detailHeadingRow}>
+                    <Text style={styles.detailCategory}>
+                      {categoryLabels[selectedItem.category]}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Đóng chi tiết"
+                      onPress={() => setSelectedItem(null)}
+                      hitSlop={8}
+                      style={styles.closeButton}
+                    >
+                      <Text style={styles.closeButtonText}>×</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.detailTitle}>{selectedItem.title}</Text>
+                  {selectedItem.price !== undefined && selectedItem.price > 0 && (
+                    <Text style={styles.detailPrice}>
+                      {formatPrice(selectedItem.price)}
+                      {selectedItem.category === 'tour' ? ' / khách' : ''}
+                    </Text>
+                  )}
+                  <Text style={styles.detailDescription}>
+                    {selectedItem.excerpt ||
+                      'Xem thông tin mới nhất, giá và tình trạng đặt chỗ trên website.'}
                   </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Đóng chi tiết"
-                    onPress={() => setSelectedItem(null)}
-                    hitSlop={8}
-                    style={styles.closeButton}
-                  >
-                    <Text style={styles.closeButtonText}>×</Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.detailTitle}>{selectedItem.title}</Text>
-                {selectedItem.price !== undefined && selectedItem.price > 0 && (
-                  <Text style={styles.detailPrice}>{formatPrice(selectedItem.price)}</Text>
-                )}
-                <Text style={styles.detailDescription}>
-                  {selectedItem.excerpt ||
-                    'Xem thông tin mới nhất, giá và tình trạng đặt chỗ trên website.'}
-                </Text>
-                <View style={styles.detailTags}>
-                  {(selectedItem.facets ?? []).slice(0, 5).map((facet) => (
-                    <View key={facetKey(facet)} style={styles.detailTag}>
-                      <Text style={styles.detailTagText}>{facet.name}</Text>
+                  <View style={styles.detailTags}>
+                    {(selectedItem.facets ?? []).slice(0, 5).map((facet) => (
+                      <View key={facetKey(facet)} style={styles.detailTag}>
+                        <Text style={styles.detailTagText}>{facet.name}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {selectedItem.category === 'tour' && (
+                    <View style={styles.bookingNotice}>
+                      <Text style={styles.bookingNoticeIcon}>✓</Text>
+                      <Text style={styles.bookingNoticeText}>
+                        Xem lịch trình đầy đủ, ngày khởi hành và hoàn tất đặt chỗ trên trang tour chính thức.
+                      </Text>
                     </View>
-                  ))}
+                  )}
                 </View>
+              </ScrollView>
+              <View style={styles.detailStickyActions}>
+                {selectedItem.category === 'tour' && (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel="Gọi tư vấn đặt tour"
+                    onPress={() => void openWebsite('tel:+84819006081')}
+                    style={({ pressed }) => [styles.detailCallButton, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.detailCallIcon}>☎</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => void openWebsite(selectedItem.href)}
                   style={({ pressed }) => [styles.bookButton, pressed && styles.pressed]}
                 >
                   <Text style={styles.bookButtonText}>
-                    {itemDetailActionLabel(selectedItem.category)}
+                    {selectedItem.category === 'tour'
+                      ? 'Đặt tour'
+                      : itemDetailActionLabel(selectedItem.category)}
                   </Text>
                   <Text style={styles.bookButtonArrow}>→</Text>
                 </Pressable>
@@ -959,16 +998,10 @@ function BookingSearch({
   fallbackLocations: SiteLocation[];
   onSearch: (url: string) => void;
 }) {
-  const [kind, setKind] = useState<BookingKind>('tour');
   const [locationName, setLocationName] = useState('');
   const [locationId, setLocationId] = useState<number | null>(null);
   const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [rooms, setRooms] = useState(1);
   const [adults, setAdults] = useState(1);
-  const [children, setChildren] = useState(0);
-  const [pickupTime, setPickupTime] = useState('07:00 AM');
-  const [dropoffTime, setDropoffTime] = useState('07:00 AM');
   const [selectedFacet, setSelectedFacet] = useState<CatalogFacet | null>(null);
   const [locationFocused, setLocationFocused] = useState(false);
 
@@ -978,28 +1011,19 @@ function BookingSearch({
       location.name.toLocaleLowerCase('vi').includes(locationName.trim().toLocaleLowerCase('vi')),
     )
     .slice(0, 5);
-  const filterOptions = facets.filter((facet) =>
-    bookingTaxonomies[kind].test(facet.taxonomy),
-  );
-
-  const selectKind = (nextKind: BookingKind) => {
-    setKind(nextKind);
-    setSelectedFacet(null);
-  };
-
   const submit = () => {
+    if (startDate.trim() && !parseDate(startDate)) {
+      Alert.alert('Ngày khởi hành chưa hợp lệ', 'Nhập ngày theo định dạng ngày/tháng/năm.');
+      return;
+    }
+
     onSearch(
       buildBookingUrl({
-        kind,
+        kind: 'tour',
         locationName,
         locationId,
         startDate,
-        endDate,
-        rooms,
         adults,
-        children,
-        pickupTime,
-        dropoffTime,
         facet: selectedFacet,
       }),
     );
@@ -1009,37 +1033,15 @@ function BookingSearch({
     <View style={styles.bookingCard}>
       <View style={styles.bookingTop}>
         <View>
-          <Text style={styles.bookingEyebrow}>LÊN KẾ HOẠCH</Text>
-          <Text style={styles.bookingTitle}>Chuyến đi của bạn</Text>
+          <Text style={styles.bookingEyebrow}>BẮT ĐẦU HÀNH TRÌNH</Text>
+          <Text style={styles.bookingTitle}>Tìm tour phù hợp</Text>
         </View>
-        <Text style={styles.bookingHint}>Tìm kiếm trên website chính thức</Text>
+        <Text style={styles.bookingHint}>Đặt chỗ chính thức</Text>
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.bookingTabs}
-      >
-        {bookingTabs.map((tab) => (
-          <Pressable
-            key={tab.kind}
-            accessibilityRole="button"
-            onPress={() => selectKind(tab.kind)}
-            style={[styles.bookingTab, kind === tab.kind && styles.bookingTabActive]}
-          >
-            <Text style={[styles.bookingTabIcon, kind === tab.kind && styles.bookingTabTextActive]}>
-              {tab.icon}
-            </Text>
-            <Text style={[styles.bookingTabText, kind === tab.kind && styles.bookingTabTextActive]}>
-              {tab.label}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
 
       <View style={styles.bookingFields}>
         <View style={[styles.bookingField, styles.locationField]}>
-          <Text style={styles.fieldLabel}>ĐIỂM ĐẾN</Text>
+          <Text style={styles.fieldLabel}>BẠN MUỐN ĐI ĐÂU?</Text>
           <TextInput
             accessibilityLabel="Bạn muốn đi đâu?"
             value={locationName}
@@ -1074,54 +1076,22 @@ function BookingSearch({
           )}
         </View>
 
-        <BookingDateField
-          label={kind === 'car' ? 'NGÀY NHẬN XE' : kind === 'hotel' ? 'NHẬN PHÒNG' : 'KHỞI HÀNH'}
-          value={startDate}
-          placeholder="dd/mm/yyyy"
-          onChangeText={setStartDate}
-        />
-        <BookingDateField
-          label={kind === 'car' ? 'NGÀY TRẢ XE' : kind === 'hotel' ? 'TRẢ PHÒNG' : 'KẾT THÚC'}
-          value={endDate}
-          placeholder="dd/mm/yyyy"
-          onChangeText={setEndDate}
-        />
-
-        {kind === 'car' ? (
-          <>
-            <BookingDateField
-              label="GIỜ NHẬN"
-              value={pickupTime}
-              placeholder="07:00 AM"
-              onChangeText={setPickupTime}
-            />
-            <BookingDateField
-              label="GIỜ TRẢ"
-              value={dropoffTime}
-              placeholder="07:00 AM"
-              onChangeText={setDropoffTime}
-            />
-          </>
-        ) : (
-          <View style={styles.guestFields}>
-            {kind === 'hotel' && (
-              <GuestCounter label="Phòng" value={rooms} min={1} onChange={setRooms} />
-            )}
-            {(kind === 'hotel' || kind === 'service') && (
-              <>
-                <GuestCounter label="Người lớn" value={adults} min={1} onChange={setAdults} />
-                <GuestCounter label="Trẻ em" value={children} min={0} onChange={setChildren} />
-              </>
-            )}
-          </View>
-        )}
+        <View style={styles.bookingSecondaryFields}>
+          <BookingDateField
+            label="NGÀY KHỞI HÀNH"
+            value={startDate}
+            placeholder="dd/mm/yyyy"
+            onChangeText={setStartDate}
+          />
+          <GuestCounter label="SỐ KHÁCH" value={adults} min={1} onChange={setAdults} />
+        </View>
       </View>
 
-      {filterOptions.length > 0 && (
+      {facets.length > 0 && (
         <View style={styles.bookingFacetBlock}>
-          <Text style={styles.fieldLabel}>GỢI Ý {filterOptions[0].group.toLocaleUpperCase('vi')}</Text>
+          <Text style={styles.fieldLabel}>CHỌN KIỂU HÀNH TRÌNH</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.facetChips}>
-            {filterOptions.slice(0, 12).map((facet) => {
+            {facets.slice(0, 8).map((facet) => {
               const active = selectedFacet !== null && facetKey(selectedFacet) === facetKey(facet);
               return (
                 <Pressable
@@ -1145,8 +1115,8 @@ function BookingSearch({
         onPress={submit}
         style={({ pressed }) => [styles.bookingSubmit, pressed && styles.pressed]}
       >
-        <Text style={styles.bookingSubmitIcon}>⌕</Text>
-        <Text style={styles.bookingSubmitText}>Tìm {bookingTabs.find((tab) => tab.kind === kind)?.label.toLowerCase()}</Text>
+        <Text style={styles.bookingSubmitText}>Tìm tour phù hợp</Text>
+        <Text style={styles.bookingSubmitIcon}>→</Text>
       </Pressable>
     </View>
   );
@@ -1172,6 +1142,7 @@ function BookingDateField({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor="#8c9792"
+        keyboardType="numbers-and-punctuation"
         style={styles.bookingInput}
       />
     </View>
@@ -1260,7 +1231,7 @@ function SyncBanner({
   );
 }
 
-function QuickCategory({
+function CategoryChip({
   icon,
   title,
   count,
@@ -1275,16 +1246,13 @@ function QuickCategory({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.quickCategory, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.categoryChip, pressed && styles.pressed]}
     >
-      <View style={styles.quickCategoryIcon}>
-        <Text style={styles.quickCategoryGlyph}>{icon}</Text>
+      <View style={styles.categoryChipIconWrap}>
+        <Text style={styles.categoryChipIcon}>{icon}</Text>
       </View>
-      <View style={styles.quickCategoryCopy}>
-        <Text style={styles.quickCategoryTitle}>{title}</Text>
-        <Text style={styles.quickCategoryCount}>{count} mục</Text>
-      </View>
-      <Text style={styles.quickCategoryArrow}>›</Text>
+      <Text style={styles.categoryChipTitle}>{title}</Text>
+      <Text style={styles.categoryChipCount}>{count}</Text>
     </Pressable>
   );
 }
@@ -1319,12 +1287,14 @@ function CatalogCard({
   isSaved,
   onPress,
   onToggleSaved,
+  onBook,
 }: {
   item: CatalogItem;
   width: number | string;
   isSaved: boolean;
   onPress: () => void;
   onToggleSaved: () => void;
+  onBook: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const publishedDate =
@@ -1380,7 +1350,10 @@ function CatalogCard({
         {publishedDate && <Text style={styles.articleDate}>{publishedDate}</Text>}
         <View style={styles.cardFooter}>
           {item.price !== undefined && item.price > 0 ? (
-            <Text style={styles.cardPrice}>{formatPrice(item.price)}</Text>
+            <View>
+              <Text style={styles.priceCaption}>GIÁ TỪ / KHÁCH</Text>
+              <Text style={styles.cardPrice}>{formatPrice(item.price)}</Text>
+            </View>
           ) : (
             <Text style={styles.cardLink}>{itemActionLabel(item.category)}</Text>
           )}
@@ -1388,6 +1361,16 @@ function CatalogCard({
             <Text style={styles.cardRating}>★ {item.rating.toFixed(1)}</Text>
           )}
         </View>
+        {item.category === 'tour' && (
+          <Pressable
+            accessibilityRole="link"
+            onPress={onBook}
+            style={({ pressed }) => [styles.cardBookButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.cardBookButtonText}>Đặt tour này</Text>
+            <Text style={styles.cardBookButtonArrow}>→</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -1630,6 +1613,7 @@ function NavigationButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
       onPress={onPress}
       style={styles.navigationButton}
     >
@@ -1669,7 +1653,7 @@ function sortLabel(sort: SortOrder): string {
 }
 
 function formatPrice(price: number): string {
-  return `${new Intl.NumberFormat('vi-VN').format(price)} ₫`;
+  return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(price)} ₫`;
 }
 
 function formatPublishedAt(value: string): string | null {
@@ -1696,46 +1680,44 @@ function formatUpdatedAt(value: string): string {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f5f6f2',
+    backgroundColor: '#f5f4ed',
   },
   appFrame: {
     flex: 1,
     width: '100%',
-    maxWidth: 1480,
+    maxWidth: 480,
     alignSelf: 'center',
-    backgroundColor: '#f5f6f2',
+    backgroundColor: '#f5f4ed',
   },
   header: {
-    minHeight: 76,
-    paddingHorizontal: 24,
+    minHeight: 66,
+    paddingHorizontal: 17,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 20,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e8ebe6',
+    gap: 10,
+    backgroundColor: '#fdfcf8',
     zIndex: 2,
   },
   headerCompact: {
-    paddingHorizontal: 12,
-    gap: 8,
+    paddingHorizontal: 17,
+    gap: 10,
   },
   brand: {
-    width: 184,
-    height: 58,
+    width: 150,
+    height: 54,
     justifyContent: 'center',
   },
   brandCompact: {
-    width: 132,
+    width: 136,
   },
   logo: {
-    width: 178,
-    height: 54,
+    width: 146,
+    height: 48,
   },
   logoCompact: {
-    width: 132,
-    height: 48,
+    width: 136,
+    height: 46,
   },
   desktopNav: {
     flex: 1,
@@ -1761,13 +1743,13 @@ const styles = StyleSheet.create({
     color: '#1b573b',
   },
   hotline: {
-    minHeight: 42,
-    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderRadius: 24,
-    backgroundColor: '#fcefed',
+    backgroundColor: '#f8ece5',
   },
   hotlineCompact: {
     minHeight: 38,
@@ -1775,11 +1757,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   hotlineIcon: {
-    color: '#b62931',
+    color: '#b44d36',
     fontSize: 15,
   },
   hotlineText: {
-    color: '#9e272c',
+    color: '#99412f',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -1797,16 +1779,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   scrollContentMobile: {
-    paddingBottom: 96,
+    paddingHorizontal: 16,
+    paddingBottom: 112,
   },
   hero: {
     width: '100%',
     overflow: 'hidden',
-    borderRadius: 22,
+    borderRadius: 26,
     backgroundColor: '#345945',
   },
   heroImage: {
-    borderRadius: 22,
+    borderRadius: 26,
   },
   heroShade: {
     flex: 1,
@@ -1818,8 +1801,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10, 28, 19, 0.42)',
   },
   heroShadeMobile: {
-    paddingHorizontal: 20,
-    paddingVertical: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 23,
     flexDirection: 'column',
     alignItems: 'flex-start',
     justifyContent: 'flex-end',
@@ -1832,44 +1815,44 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   heroEyebrow: {
-    color: '#e3d1a5',
+    color: '#f0d7a1',
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 2.2,
+    letterSpacing: 1.5,
   },
   heroTitle: {
-    marginTop: 10,
+    marginTop: 12,
     color: '#ffffff',
-    fontSize: 36,
+    fontSize: 40,
     fontWeight: '900',
-    letterSpacing: -1,
-    lineHeight: 42,
+    letterSpacing: -1.5,
+    lineHeight: 44,
   },
   heroTitleWide: {
     fontSize: 52,
     lineHeight: 58,
   },
   heroTitleCompact: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 36,
+    lineHeight: 40,
   },
   heroSubtitle: {
-    maxWidth: 410,
-    marginTop: 8,
-    color: '#f4f4ed',
-    fontSize: 15,
-    lineHeight: 23,
+    maxWidth: 300,
+    marginTop: 9,
+    color: '#f7f2e7',
+    fontSize: 14,
+    lineHeight: 21,
   },
   heroButton: {
-    minHeight: 46,
+    minHeight: 49,
     alignSelf: 'flex-start',
-    marginTop: 21,
-    paddingHorizontal: 17,
+    marginTop: 19,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    borderRadius: 24,
-    backgroundColor: '#d34a3d',
+    borderRadius: 16,
+    backgroundColor: '#c75037',
   },
   heroButtonText: {
     color: '#ffffff',
@@ -1902,22 +1885,22 @@ const styles = StyleSheet.create({
   },
   bookingWrap: {
     zIndex: 1,
-    marginTop: -34,
-    paddingHorizontal: 12,
+    marginTop: -28,
+    paddingHorizontal: 10,
   },
   bookingCard: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingHorizontal: 16,
+    paddingTop: 17,
+    paddingBottom: 15,
     borderWidth: 1,
-    borderColor: '#e8ebe6',
-    borderRadius: 18,
-    backgroundColor: '#ffffff',
-    shadowColor: '#1b3426',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 3,
+    borderColor: '#ebe8dc',
+    borderRadius: 22,
+    backgroundColor: '#fffefa',
+    shadowColor: '#302a1d',
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    elevation: 4,
   },
   bookingTop: {
     flexDirection: 'row',
@@ -1926,76 +1909,49 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bookingEyebrow: {
-    color: '#a44a39',
+    color: '#b04d37',
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 1.4,
   },
   bookingTitle: {
     marginTop: 3,
-    color: '#1c2a22',
-    fontSize: 19,
-    fontWeight: '800',
+    color: '#1e3025',
+    fontSize: 20,
+    fontWeight: '900',
   },
   bookingHint: {
-    color: '#7d8881',
+    color: '#8a8b7f',
     fontSize: 11,
   },
-  bookingTabs: {
-    paddingTop: 14,
-    paddingBottom: 12,
-    gap: 7,
-  },
-  bookingTab: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderRadius: 20,
-    backgroundColor: '#f5f7f3',
-  },
-  bookingTabActive: {
-    backgroundColor: '#214f37',
-  },
-  bookingTabIcon: {
-    color: '#597464',
-    fontSize: 15,
-  },
-  bookingTabText: {
-    color: '#58655d',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  bookingTabTextActive: {
-    color: '#ffffff',
-  },
   bookingFields: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 9,
+    marginTop: 14,
+    flexDirection: 'column',
+    gap: 8,
   },
   bookingField: {
-    flexGrow: 1,
-    flexBasis: 130,
-    minWidth: 112,
-    minHeight: 68,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 63,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#e4e9e3',
-    borderRadius: 11,
-    backgroundColor: '#ffffff',
+    borderColor: '#e9e5d9',
+    borderRadius: 14,
+    backgroundColor: '#fffefa',
   },
   locationField: {
     position: 'relative',
-    flexGrow: 1.8,
-    flexBasis: 210,
+    width: '100%',
     zIndex: 3,
   },
+  bookingSecondaryFields: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   fieldLabel: {
-    color: '#7d8981',
+    color: '#85897f',
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -2004,8 +1960,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     padding: 0,
     marginTop: 5,
-    color: '#23352a',
-    fontSize: 13,
+    color: '#25372b',
+    fontSize: 14,
     fontWeight: '600',
   },
   suggestions: {
@@ -2016,10 +1972,10 @@ const styles = StyleSheet.create({
     zIndex: 10,
     paddingVertical: 5,
     borderWidth: 1,
-    borderColor: '#e4e9e3',
-    borderRadius: 11,
-    backgroundColor: '#ffffff',
-    shadowColor: '#132719',
+    borderColor: '#e4e1d6',
+    borderRadius: 14,
+    backgroundColor: '#fffefa',
+    shadowColor: '#292419',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.13,
     shadowRadius: 12,
@@ -2049,14 +2005,14 @@ const styles = StyleSheet.create({
   },
   guestCounter: {
     flex: 1,
-    minWidth: 85,
-    minHeight: 68,
+    minWidth: 0,
+    minHeight: 63,
     paddingHorizontal: 10,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderWidth: 1,
-    borderColor: '#e4e9e3',
-    borderRadius: 11,
-    backgroundColor: '#ffffff',
+    borderColor: '#e9e5d9',
+    borderRadius: 14,
+    backgroundColor: '#fffefa',
   },
   counterControls: {
     marginTop: 4,
@@ -2112,14 +2068,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   bookingSubmit: {
-    minHeight: 47,
+    minHeight: 50,
     marginTop: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    borderRadius: 11,
-    backgroundColor: '#c8473a',
+    borderRadius: 14,
+    backgroundColor: '#245b40',
   },
   bookingSubmitIcon: {
     color: '#ffffff',
@@ -2131,10 +2087,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   syncBanner: {
-    marginTop: 18,
-    marginHorizontal: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
+    marginTop: 14,
+    marginHorizontal: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -2184,59 +2140,93 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-  quickCategories: {
-    marginTop: 18,
-    paddingHorizontal: 4,
+  trustRow: {
+    marginTop: 15,
+    marginHorizontal: 3,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 6,
   },
-  quickCategory: {
-    width: '48.7%',
-    minHeight: 68,
-    paddingHorizontal: 12,
+  trustItem: {
+    flex: 1,
+    minHeight: 35,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#e6ebe4',
-    borderRadius: 13,
-    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    gap: 5,
   },
-  quickCategoryIcon: {
-    width: 39,
-    height: 39,
+  trustIcon: {
+    color: '#a94b35',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  trustText: {
+    color: '#6f776e',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  discoverBlock: {
+    marginTop: 27,
+  },
+  discoverEyebrow: {
+    paddingHorizontal: 5,
+    color: '#ad573d',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.4,
+  },
+  discoverTitle: {
+    marginTop: 3,
+    paddingHorizontal: 5,
+    color: '#203128',
+    fontSize: 21,
+    fontWeight: '900',
+  },
+  categoryChips: {
+    paddingHorizontal: 4,
+    paddingTop: 13,
+    paddingBottom: 3,
+    gap: 9,
+  },
+  categoryChip: {
+    minWidth: 100,
+    minHeight: 91,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#e9e5d9',
+    borderRadius: 17,
+    backgroundColor: '#fffefa',
+  },
+  categoryChipIconWrap: {
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
-    backgroundColor: '#edf4ee',
+    backgroundColor: '#edf2e8',
   },
-  quickCategoryGlyph: {
-    color: '#356647',
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  quickCategoryCopy: {
-    flex: 1,
-  },
-  quickCategoryTitle: {
-    color: '#23372a',
-    fontSize: 12,
+  categoryChipIcon: {
+    color: '#315f42',
+    fontSize: 18,
     fontWeight: '800',
   },
-  quickCategoryCount: {
-    marginTop: 3,
-    color: '#8a958d',
+  categoryChipTitle: {
+    marginTop: 6,
+    color: '#304235',
     fontSize: 10,
+    fontWeight: '800',
   },
-  quickCategoryArrow: {
-    color: '#87938b',
-    fontSize: 20,
+  categoryChipCount: {
+    marginTop: 1,
+    color: '#98998c',
+    fontSize: 9,
   },
   sectionHeading: {
-    marginTop: 27,
-    marginBottom: 13,
+    marginTop: 28,
+    marginBottom: 12,
     paddingHorizontal: 5,
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -2247,30 +2237,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionTitle: {
-    color: '#1f3025',
-    fontSize: 20,
+    color: '#203128',
+    fontSize: 21,
     fontWeight: '900',
     letterSpacing: -0.3,
   },
   sectionSubtitle: {
     marginTop: 3,
-    color: '#78837b',
-    fontSize: 12,
-    lineHeight: 18,
+    color: '#7c8177',
+    fontSize: 11,
+    lineHeight: 17,
   },
   sectionAction: {
     paddingBottom: 2,
-    color: '#a94739',
+    color: '#ad5038',
     fontSize: 11,
     fontWeight: '800',
   },
   horizontalCards: {
-    paddingHorizontal: 4,
-    paddingBottom: 3,
-    gap: 13,
+    paddingHorizontal: 2,
+    paddingBottom: 5,
+    gap: 12,
   },
   grid: {
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
@@ -2279,9 +2269,9 @@ const styles = StyleSheet.create({
   card: {
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#e5e9e4',
-    borderRadius: 15,
-    backgroundColor: '#ffffff',
+    borderColor: '#e9e5d9',
+    borderRadius: 20,
+    backgroundColor: '#fffefa',
   },
   cardImagePressable: {
     position: 'relative',
@@ -2293,11 +2283,11 @@ const styles = StyleSheet.create({
   },
   cardImage: {
     width: '100%',
-    height: 178,
+    height: 192,
     backgroundColor: '#dce4dc',
   },
   cardImageFallback: {
-    height: 178,
+    height: 192,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#e5eee6',
@@ -2322,8 +2312,8 @@ const styles = StyleSheet.create({
     bottom: 10,
     paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,254,250,0.96)',
   },
   cardCategoryBadgeText: {
     color: '#365c42',
@@ -2334,12 +2324,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
-    width: 33,
-    height: 33,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,254,250,0.97)',
   },
   favoriteIcon: {
     color: '#536158',
@@ -2349,22 +2339,21 @@ const styles = StyleSheet.create({
     color: '#c8473a',
   },
   cardInfo: {
-    minHeight: 105,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
   },
   cardTitle: {
-    minHeight: 37,
+    minHeight: 40,
     color: '#24352a',
-    fontSize: 13,
-    fontWeight: '800',
-    lineHeight: 18,
+    fontSize: 14,
+    fontWeight: '900',
+    lineHeight: 20,
   },
   cardExcerpt: {
-    marginTop: 5,
-    color: '#78837b',
-    fontSize: 10,
-    lineHeight: 15,
+    marginTop: 6,
+    color: '#737c73',
+    fontSize: 11,
+    lineHeight: 16,
   },
   articleDate: {
     marginTop: 7,
@@ -2373,16 +2362,42 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cardFooter: {
-    minHeight: 20,
-    marginTop: 8,
+    minHeight: 34,
+    marginTop: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   cardPrice: {
-    color: '#ae4939',
+    marginTop: 2,
+    color: '#ad4d37',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  priceCaption: {
+    color: '#929084',
+    fontSize: 8,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  cardBookButton: {
+    minHeight: 44,
+    marginTop: 12,
+    paddingHorizontal: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 13,
+    backgroundColor: '#245b40',
+  },
+  cardBookButtonText: {
+    color: '#ffffff',
     fontSize: 12,
     fontWeight: '900',
+  },
+  cardBookButtonArrow: {
+    color: '#ffffff',
+    fontSize: 17,
   },
   cardLink: {
     color: '#53735e',
@@ -2671,13 +2686,12 @@ const styles = StyleSheet.create({
   },
   detailSheet: {
     width: '100%',
-    maxHeight: '91%',
+    maxHeight: '94%',
     alignSelf: 'center',
-    paddingBottom: 24,
     overflow: 'hidden',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 27,
+    borderTopRightRadius: 27,
+    backgroundColor: '#fffefa',
   },
   detailSheetWide: {
     width: '100%',
@@ -2687,11 +2701,18 @@ const styles = StyleSheet.create({
   },
   detailImage: {
     width: '100%',
+    height: 238,
     backgroundColor: '#e5eee6',
   },
+  detailScroll: {
+    flexShrink: 1,
+  },
+  detailScrollContent: {
+    paddingBottom: 12,
+  },
   detailContent: {
-    paddingHorizontal: 22,
-    paddingTop: 16,
+    paddingHorizontal: 19,
+    paddingTop: 13,
   },
   detailHeadingRow: {
     flexDirection: 'row',
@@ -2699,7 +2720,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   detailCategory: {
-    color: '#a44a39',
+    color: '#a94e37',
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 1,
@@ -2722,21 +2743,21 @@ const styles = StyleSheet.create({
   detailTitle: {
     marginTop: 6,
     color: '#203128',
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: '900',
-    lineHeight: 29,
+    lineHeight: 30,
   },
   detailPrice: {
-    marginTop: 7,
-    color: '#a94739',
-    fontSize: 16,
+    marginTop: 8,
+    color: '#ad4d37',
+    fontSize: 19,
     fontWeight: '900',
   },
   detailDescription: {
     marginTop: 9,
-    color: '#68756d',
-    fontSize: 12,
-    lineHeight: 19,
+    color: '#657168',
+    fontSize: 13,
+    lineHeight: 21,
   },
   detailTags: {
     marginTop: 12,
@@ -2745,25 +2766,71 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   detailTag: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: 14,
     backgroundColor: '#edf4ee',
   },
   detailTagText: {
     color: '#3e684b',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
   },
-  bookButton: {
-    minHeight: 48,
+  bookingNotice: {
     marginTop: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    borderRadius: 14,
+    backgroundColor: '#edf3e9',
+  },
+  bookingNoticeIcon: {
+    color: '#2c6946',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  bookingNoticeText: {
+    flex: 1,
+    color: '#4d6554',
+    fontSize: 11,
+    lineHeight: 17,
+  },
+  detailStickyActions: {
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderTopWidth: 1,
+    borderTopColor: '#eeece3',
+    backgroundColor: '#fffefa',
+  },
+  detailCallButton: {
+    width: 49,
+    height: 49,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#dce7dc',
+    borderRadius: 14,
+    backgroundColor: '#f1f5ed',
+  },
+  detailCallIcon: {
+    color: '#285e41',
+    fontSize: 18,
+  },
+  bookButton: {
+    flex: 1,
+    minHeight: 50,
     paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 11,
-    backgroundColor: '#c8473a',
+    borderRadius: 14,
+    backgroundColor: '#245b40',
   },
   bookButtonText: {
     color: '#ffffff',
@@ -2849,14 +2916,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   bottomNavigation: {
-    minHeight: 66,
-    paddingTop: 6,
-    paddingBottom: 5,
+    minHeight: 74,
+    paddingTop: 7,
+    paddingBottom: 7,
     flexDirection: 'row',
     justifyContent: 'space-around',
     borderTopWidth: 1,
-    borderTopColor: '#e5eae4',
-    backgroundColor: '#ffffff',
+    borderTopColor: '#e9e5d9',
+    backgroundColor: '#fffefa',
+    shadowColor: '#293222',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 10,
   },
   navigationButton: {
     flex: 1,
@@ -2870,15 +2942,46 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   navigationIconActive: {
-    color: '#2d6342',
+    color: '#b04d37',
   },
   navigationLabel: {
     color: '#88928b',
-    fontSize: 9,
+    fontSize: 10,
   },
   navigationLabelActive: {
-    color: '#2d6342',
+    color: '#245b40',
     fontWeight: '800',
+  },
+  mobileOnlyScreen: {
+    flex: 1,
+    paddingHorizontal: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f5f4ed',
+  },
+  mobileOnlyLogo: {
+    width: 185,
+    height: 68,
+    marginBottom: 30,
+  },
+  mobileOnlyIcon: {
+    color: '#b04d37',
+    fontSize: 26,
+  },
+  mobileOnlyTitle: {
+    marginTop: 12,
+    color: '#203128',
+    fontSize: 24,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  mobileOnlyCopy: {
+    maxWidth: 350,
+    marginTop: 9,
+    color: '#6f7a70',
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.82,

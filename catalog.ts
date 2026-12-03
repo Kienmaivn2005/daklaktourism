@@ -40,7 +40,7 @@ export type SiteLocation = {
 export const siteUrl = site;
 
 export const heroImage =
-  `${site}/wp-content/uploads/2025/06/Banner-website-daklaktourism-1200-x-600-px-.png`;
+  `${site}/wp-content/uploads/2022/05/snapedit_1753085288737-1-900x600.jpeg`;
 
 export const destinations: CatalogItem[] = [
   {
