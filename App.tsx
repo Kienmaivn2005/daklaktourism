@@ -481,6 +481,16 @@ export default function App() {
     );
   };
 
+  const serviceItems = items
+    .filter((item) => item.category === 'service')
+    .slice(0, 8);
+  const articleItems = items
+    .filter((item) => item.category === 'article')
+    .slice(0, 8);
+  const articleEmptyMessage = articleSyncError
+    ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
+    : 'Chưa có bài viết công khai trên WordPress.';
+
   const renderHome = () => (
     <>
       <ImageBackground
@@ -600,13 +610,27 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'activity').slice(0, 8), true)}
 
-      <SectionHeading
-        title="Dịch vụ đồng hành"
-        subtitle="Xe, lưu trú và tiện ích cho chuyến đi trọn vẹn."
-        action="Xem dịch vụ"
-        onAction={() => openCategory('service')}
-      />
-      {renderCards(items.filter((item) => item.category === 'service').slice(0, 8), true)}
+      {serviceItems.length > 0 ? (
+        <>
+          <SectionHeading
+            title="Dịch vụ đồng hành"
+            subtitle="Xe, lưu trú và tiện ích cho chuyến đi trọn vẹn."
+            action="Xem dịch vụ"
+            onAction={() => openCategory('service')}
+          />
+          {renderCards(serviceItems, true)}
+        </>
+      ) : (
+        <>
+          <SectionHeading
+            title="Cẩm nang & bài viết"
+            subtitle="Kinh nghiệm, điểm đến và câu chuyện mới nhất."
+            action="Tất cả bài viết"
+            onAction={() => openCategory('article')}
+          />
+          {renderCards(articleItems, true, articleEmptyMessage)}
+        </>
+      )}
 
       <SectionHeading
         title="Nghỉ ngơi thật trọn vẹn"
@@ -616,23 +640,18 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
 
-      {(isLive || items.some((item) => item.category === 'article') || articleSyncError) && (
-        <>
-          <SectionHeading
-            title="Cẩm nang & bài viết"
-            subtitle="Kinh nghiệm, điểm đến và câu chuyện mới nhất."
-            action="Tất cả bài viết"
-            onAction={() => openCategory('article')}
-          />
-          {renderCards(
-            items.filter((item) => item.category === 'article').slice(0, 8),
-            true,
-            articleSyncError
-              ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
-              : 'Chưa có bài viết công khai trên WordPress.',
-          )}
-        </>
-      )}
+      {serviceItems.length > 0 &&
+        (isLive || articleItems.length > 0 || articleSyncError) && (
+          <>
+            <SectionHeading
+              title="Cẩm nang & bài viết"
+              subtitle="Kinh nghiệm, điểm đến và câu chuyện mới nhất."
+              action="Tất cả bài viết"
+              onAction={() => openCategory('article')}
+            />
+            {renderCards(articleItems, true, articleEmptyMessage)}
+          </>
+        )}
     </>
   );
 
