@@ -1,12 +1,41 @@
 const site = 'https://testweb.daklaktourism.com';
 
+export type CatalogCategory =
+  | 'destination'
+  | 'hotel'
+  | 'tour'
+  | 'activity'
+  | 'service';
+
+export type CatalogFacet = {
+  id: number;
+  taxonomy: string;
+  group: string;
+  slug: string;
+  name: string;
+};
+
 export type CatalogItem = {
   id: string;
   title: string;
   image: string;
   href: string;
-  category: 'destination' | 'hotel' | 'tour' | 'activity';
+  category: CatalogCategory;
+  excerpt?: string;
+  facets?: CatalogFacet[];
+  updatedAt?: string;
+  price?: number;
+  rating?: number;
+  stars?: number;
 };
+
+export type SiteLocation = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+export const siteUrl = site;
 
 export const heroImage =
   `${site}/wp-content/uploads/2025/06/Banner-website-daklaktourism-1200-x-600-px-.png`;
@@ -161,4 +190,11 @@ export const activities: CatalogItem[] = [
     href: `${site}/activity/kham-pha-buon-lang-e-de-suoi-nguon/`,
     category: 'activity',
   },
+];
+
+export const fallbackCatalog: CatalogItem[] = [
+  ...destinations,
+  ...hotels,
+  ...tours,
+  ...activities,
 ];
