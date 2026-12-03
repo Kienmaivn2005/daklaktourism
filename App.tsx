@@ -420,7 +420,7 @@ export default function App() {
           message={
             emptyMessage ??
             (isLive && screen === 'browse' && category === 'article'
-              ? 'Cập nhật plugin WordPress lên phiên bản 1.1 để đồng bộ bài viết.'
+              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
               : isLive
                 ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
                 : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.')
@@ -616,7 +616,7 @@ export default function App() {
             items.filter((item) => item.category === 'article').slice(0, 8),
             true,
             isLive
-              ? 'Cập nhật plugin WordPress lên phiên bản 1.1 để đồng bộ bài viết.'
+              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
               : undefined,
           )}
         </>
@@ -1033,6 +1033,7 @@ function BookingSearch({
       location.name.toLocaleLowerCase('vi').includes(locationName.trim().toLocaleLowerCase('vi')),
     )
     .slice(0, 5);
+  const showLocationSuggestions = locationFocused && locationMatches.length > 0;
   const submit = () => {
     onSearch(
       buildBookingUrl({
@@ -1071,41 +1072,46 @@ function BookingSearch({
             onBlur={() => setTimeout(() => setLocationFocused(false), 120)}
             placeholder="Bạn muốn đi đâu?"
             placeholderTextColor="#8c9792"
+            returnKeyType="done"
+            onSubmitEditing={() => setLocationFocused(false)}
             style={styles.bookingInput}
           />
-          {locationFocused && locationMatches.length > 0 && (
-            <View style={styles.suggestions}>
-              {locationMatches.map((location) => (
-                <Pressable
-                  key={`${location.id}:${location.slug}`}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setLocationName(location.name);
-                    setLocationId(location.id > 0 ? location.id : null);
-                    setLocationFocused(false);
-                  }}
-                  style={styles.suggestion}
-                >
-                  <MaterialCommunityIcons name="map-marker-outline" size={18} color="#467252" />
-                  <Text style={styles.suggestionText}>{location.name}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
         </View>
 
-        <View style={styles.bookingSecondaryFields}>
-          <BookingDateField
-            label="NGÀY KHỞI HÀNH"
-            value={startDate ? dateFieldValue(startDate) : ''}
-            placeholder="Chọn ngày"
-            onPress={() => setDatePickerOpen(true)}
-          />
-          <GuestCounter label="SỐ KHÁCH" value={adults} min={1} onChange={setAdults} />
-        </View>
+        {showLocationSuggestions && (
+          <View style={styles.suggestions}>
+            {locationMatches.map((location) => (
+              <Pressable
+                key={`${location.id}:${location.slug}`}
+                accessibilityRole="button"
+                onPress={() => {
+                  setLocationName(location.name);
+                  setLocationId(location.id > 0 ? location.id : null);
+                  setLocationFocused(false);
+                }}
+                style={styles.suggestion}
+              >
+                <MaterialCommunityIcons name="map-marker-outline" size={18} color="#b84b3e" />
+                <Text style={styles.suggestionText}>{location.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {!showLocationSuggestions && (
+          <View style={styles.bookingSecondaryFields}>
+            <BookingDateField
+              label="NGÀY KHỞI HÀNH"
+              value={startDate ? dateFieldValue(startDate) : ''}
+              placeholder="Chọn ngày"
+              onPress={() => setDatePickerOpen(true)}
+            />
+            <GuestCounter label="SỐ KHÁCH" value={adults} min={1} onChange={setAdults} />
+          </View>
+        )}
       </View>
 
-      {facets.length > 0 && (
+      {!showLocationSuggestions && facets.length > 0 && (
         <View style={styles.bookingFacetBlock}>
           <Text style={styles.fieldLabel}>CHỌN KIỂU HÀNH TRÌNH</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.facetChips}>
@@ -1128,14 +1134,16 @@ function BookingSearch({
         </View>
       )}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={submit}
-        style={({ pressed }) => [styles.bookingSubmit, pressed && styles.pressed]}
-      >
-        <Text style={styles.bookingSubmitText}>Tìm tour phù hợp</Text>
-        <MaterialCommunityIcons name="arrow-right" size={19} color="#ffffff" />
-      </Pressable>
+      {!showLocationSuggestions && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={submit}
+          style={({ pressed }) => [styles.bookingSubmit, pressed && styles.pressed]}
+        >
+          <Text style={styles.bookingSubmitText}>Tìm tour phù hợp</Text>
+          <MaterialCommunityIcons name="arrow-right" size={19} color="#ffffff" />
+        </Pressable>
+      )}
       </View>
       <DatePickerModal
         visible={datePickerOpen}
@@ -2081,7 +2089,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     borderRadius: 16,
-    backgroundColor: '#c75037',
+    backgroundColor: '#c8473a',
   },
   heroButtonText: {
     color: '#ffffff',
@@ -2114,7 +2122,7 @@ const styles = StyleSheet.create({
   },
   bookingWrap: {
     zIndex: 1,
-    marginTop: -28,
+    marginTop: 14,
     paddingHorizontal: 10,
   },
   bookingCard: {
@@ -2216,11 +2224,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   suggestions: {
-    position: 'absolute',
-    top: 72,
-    left: 0,
-    right: 0,
-    zIndex: 10,
+    marginTop: -2,
     paddingVertical: 5,
     borderWidth: 1,
     borderColor: '#e4e1d6',
@@ -2289,8 +2293,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8faf7',
   },
   facetChipActive: {
-    borderColor: '#285a3d',
-    backgroundColor: '#e7f0e8',
+    borderColor: '#c8473a',
+    backgroundColor: '#fff1ed',
   },
   facetChipText: {
     color: '#59685e',
@@ -2298,7 +2302,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   facetChipTextActive: {
-    color: '#1c5235',
+    color: '#a63f35',
     fontWeight: '800',
   },
   bookingSubmit: {
@@ -2309,7 +2313,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     borderRadius: 14,
-    backgroundColor: '#245b40',
+    backgroundColor: '#c8473a',
   },
   bookingSubmitText: {
     color: '#ffffff',
@@ -2613,7 +2617,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 13,
-    backgroundColor: '#245b40',
+    backgroundColor: '#c8473a',
   },
   cardBookButtonText: {
     color: '#ffffff',
@@ -2653,7 +2657,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#e9eee8',
   },
   experienceTabActive: {
-    backgroundColor: '#214f37',
+    backgroundColor: '#c8473a',
   },
   experienceTabText: {
     color: '#526b59',
@@ -2733,7 +2737,7 @@ const styles = StyleSheet.create({
     height: 18,
   },
   filterButtonText: {
-    color: '#315e49',
+    color: '#a63f35',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -2886,8 +2890,8 @@ const styles = StyleSheet.create({
     borderColor: '#719277',
   },
   calendarDaySelected: {
-    borderColor: '#245b40',
-    backgroundColor: '#245b40',
+    borderColor: '#c8473a',
+    backgroundColor: '#c8473a',
   },
   calendarDayDisabled: {
     opacity: 0.35,
@@ -2898,7 +2902,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   calendarDayTodayText: {
-    color: '#245b40',
+    color: '#b33f35',
     fontWeight: '900',
   },
   calendarDaySelectedText: {
@@ -2922,7 +2926,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 15,
-    backgroundColor: '#245b40',
+    backgroundColor: '#c8473a',
   },
   calendarConfirmDisabled: {
     opacity: 0.55,
@@ -3006,8 +3010,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8faf7',
   },
   filterPillActive: {
-    borderColor: '#315e49',
-    backgroundColor: '#e7f1e8',
+    borderColor: '#c8473a',
+    backgroundColor: '#fff1ed',
   },
   filterPillText: {
     color: '#5e6c63',
@@ -3015,7 +3019,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterPillTextActive: {
-    color: '#26553a',
+    color: '#a63f35',
     fontWeight: '800',
   },
   priceFields: {
@@ -3215,7 +3219,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 14,
-    backgroundColor: '#245b40',
+    backgroundColor: '#c8473a',
   },
   bookButtonText: {
     color: '#ffffff',
@@ -3329,14 +3333,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   navigationIconWrapActive: {
-    backgroundColor: '#eaf2e8',
+    backgroundColor: '#fff1ed',
   },
   navigationLabel: {
     color: '#88928b',
     fontSize: 10,
   },
   navigationLabelActive: {
-    color: '#245b40',
+    color: '#b33f35',
     fontWeight: '800',
   },
   mobileOnlyScreen: {

@@ -20,8 +20,10 @@ tải dữ liệu, ảnh và mở trang đặt tour chính thức.
 
 ## Đồng bộ nội dung WordPress
 
-Ứng dụng tự làm mới dữ liệu mỗi 5 phút và có nút **Đồng bộ** để cập nhật ngay.
-Để nội dung mới/sửa trên WordPress xuất hiện trong app:
+Ứng dụng tải nội dung khi mở app và tự làm mới mỗi 5 phút; trong các trang danh
+mục có nút **Đồng bộ** để cập nhật ngay. Bài viết đồng bộ là bài WordPress công
+khai ở trạng thái **Đã xuất bản** (không phải bản nháp). Nên đặt ảnh đại diện để
+app dùng đúng ảnh bài viết. Để nội dung mới/sửa trên WordPress xuất hiện trong app:
 
 1. Tạo file ZIP từ thư mục `wordpress-plugin` (trên Windows có thể chạy ở thư
    mục dự án):
@@ -40,9 +42,9 @@ tải dữ liệu, ảnh và mở trang đặt tour chính thức.
 
 Plugin chỉ đọc các bài đăng du lịch công khai, bài viết WordPress và taxonomy
 công khai; không thay đổi website hoặc dữ liệu WordPress. Bài viết xuất hiện
-trong mục **Bài viết** của app. Khi API chưa được cài/kích hoạt, app dùng danh
-sách dự phòng trong `catalog.ts`. Website phải cho phép truy cập endpoint công
-khai để app web có thể đồng bộ.
+trong mục **Bài viết** của app và được lấy từ endpoint cùng dữ liệu website.
+Khi API chưa được cài/kích hoạt, app dùng danh sách dự phòng trong `catalog.ts`.
+Website phải cho phép truy cập endpoint công khai để app web có thể đồng bộ.
 
 ## Chạy thử trên iPhone
 
