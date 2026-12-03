@@ -52,11 +52,13 @@ const categoryIcons: Record<CatalogCategory, string> = {
 
 const bookingTabs: Array<{ kind: BookingKind; label: string; icon: string }> = [
   { kind: 'hotel', label: 'Khách sạn', icon: '⌂' },
-  { kind: 'tour', label: 'Tours', icon: '✦' },
+  { kind: 'tour', label: 'Tour', icon: '✦' },
   { kind: 'activity', label: 'Hoạt động', icon: '◉' },
   { kind: 'service', label: 'Dịch vụ', icon: '◇' },
   { kind: 'car', label: 'Thuê xe', icon: '↗' },
 ];
+
+const experienceCategories: CatalogCategory[] = ['tour', 'activity', 'service'];
 
 const browseCategories: Array<{
   category: CatalogCategory;
@@ -75,8 +77,8 @@ const browseCategories: Array<{
   },
   {
     category: 'tour',
-    title: 'Tours',
-    subtitle: 'Chọn hành trình khám phá cùng hướng dẫn viên địa phương.',
+    title: 'Tour khám phá',
+    subtitle: 'Hành trình bản địa được thiết kế để bạn cảm nhận trọn vẹn Đắk Lắk.',
   },
   {
     category: 'activity',
@@ -85,8 +87,8 @@ const browseCategories: Array<{
   },
   {
     category: 'service',
-    title: 'Dịch vụ & di chuyển',
-    subtitle: 'Dịch vụ du lịch, thuê xe và đưa đón.',
+    title: 'Dịch vụ du lịch',
+    subtitle: 'Xe đưa đón, thuê xe và tiện ích đồng hành cùng chuyến đi.',
   },
 ];
 
@@ -108,6 +110,18 @@ const bookingTaxonomies: Record<BookingKind, RegExp> = {
 
 function facetKey(facet: CatalogFacet): string {
   return `${facet.taxonomy}:${facet.slug}`;
+}
+
+function itemActionLabel(category: CatalogCategory): string {
+  if (category === 'tour') return 'Xem lịch trình';
+  if (category === 'service') return 'Xem dịch vụ';
+  return 'Xem chi tiết';
+}
+
+function itemDetailActionLabel(category: CatalogCategory): string {
+  if (category === 'tour') return 'Xem lịch trình và đặt tour';
+  if (category === 'service') return 'Xem dịch vụ trên website';
+  return 'Xem chi tiết trên website';
 }
 
 function uniqueFacets(items: CatalogItem[]): CatalogFacet[] {
@@ -213,6 +227,7 @@ export default function App() {
   const [locations, setLocations] = useState<SiteLocation[]>([]);
   const [isLive, setIsLive] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [initialSyncComplete, setInitialSyncComplete] = useState(false);
   const [syncError, setSyncError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -252,7 +267,10 @@ export default function App() {
         }
       } finally {
         loading = false;
-        if (active) setSyncing(false);
+        if (active) {
+          setSyncing(false);
+          setInitialSyncComplete(true);
+        }
       }
     };
 
@@ -393,6 +411,15 @@ export default function App() {
 
   const renderCards = (list: CatalogItem[], compact = false) => {
     if (list.length === 0) {
+      if (!initialSyncComplete) {
+        return (
+          <View style={styles.loadingState}>
+            <ActivityIndicator size="small" color="#315e49" />
+            <Text style={styles.loadingText}>Đang tải nội dung từ website...</Text>
+          </View>
+        );
+      }
+
       return (
         <EmptyState
           title="Chưa có nội dung phù hợp"
@@ -451,28 +478,36 @@ export default function App() {
         imageStyle={styles.heroImage}
         resizeMode="cover"
       >
-        <View style={styles.heroShade}>
-          <View style={styles.heroCopy}>
+        <View style={[styles.heroShade, width < 760 && styles.heroShadeMobile]}>
+          <View style={[styles.heroCopy, width < 760 && styles.heroCopyMobile]}>
             <Text style={styles.heroEyebrow}>ĐẮK LẮK · TÂY NGUYÊN</Text>
-            <Text style={[styles.heroTitle, isWide && styles.heroTitleWide]}>
+            <Text
+              style={[
+                styles.heroTitle,
+                width < 400 && styles.heroTitleCompact,
+                isWide && styles.heroTitleWide,
+              ]}
+            >
               Chạm vào đại ngàn
             </Text>
             <Text style={styles.heroSubtitle}>
-              Hành trình của bạn bắt đầu từ những trải nghiệm thật.
+              Tour bản địa, trải nghiệm thật và dịch vụ trọn hành trình.
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => openCategory('destination')}
+              onPress={() => openCategory('tour')}
               style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]}
             >
-              <Text style={styles.heroButtonText}>Khám phá điểm đến</Text>
+              <Text style={styles.heroButtonText}>Khám phá tour</Text>
               <Text style={styles.heroButtonArrow}>→</Text>
             </Pressable>
           </View>
-          <View style={styles.heroStamp}>
-            <Text style={styles.heroStampTop}>ĐẮK LẮK</Text>
-            <Text style={styles.heroStampBottom}>Đại ngàn Tây Nguyên</Text>
-          </View>
+          {width >= 760 && (
+            <View style={styles.heroStamp}>
+              <Text style={styles.heroStampTop}>ĐẮK LẮK</Text>
+              <Text style={styles.heroStampBottom}>Đại ngàn Tây Nguyên</Text>
+            </View>
+          )}
         </View>
       </ImageBackground>
 
@@ -504,6 +539,30 @@ export default function App() {
       </View>
 
       <SectionHeading
+        title="Tour khám phá Đắk Lắk"
+        subtitle="Chọn hành trình phù hợp, bắt đầu chuyến đi đáng nhớ."
+        action="Tất cả tour"
+        onAction={() => openCategory('tour')}
+      />
+      {renderCards(items.filter((item) => item.category === 'tour').slice(0, 8), true)}
+
+      <SectionHeading
+        title="Dịch vụ du lịch"
+        subtitle="Mọi tiện ích cần thiết, sẵn sàng đồng hành cùng bạn."
+        action="Xem dịch vụ"
+        onAction={() => openCategory('service')}
+      />
+      {renderCards(items.filter((item) => item.category === 'service').slice(0, 8), true)}
+
+      <SectionHeading
+        title="Trải nghiệm bản địa"
+        subtitle="Văn hóa, thiên nhiên và nhịp sống Tây Nguyên."
+        action="Xem trải nghiệm"
+        onAction={() => openCategory('activity')}
+      />
+      {renderCards(items.filter((item) => item.category === 'activity').slice(0, 8), true)}
+
+      <SectionHeading
         title="Điểm đến được yêu thích"
         subtitle="Những nơi đáng để bắt đầu hành trình."
         action="Xem tất cả"
@@ -513,22 +572,11 @@ export default function App() {
 
       <SectionHeading
         title="Nghỉ ngơi thật trọn vẹn"
-        subtitle="Chọn chỗ ở hợp với nhịp đi của bạn."
+        subtitle="Chọn nơi lưu trú phù hợp cho chuyến đi."
         action="Tất cả khách sạn"
         onAction={() => openCategory('hotel')}
       />
       {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
-
-      <SectionHeading
-        title="Đi và trải nghiệm"
-        subtitle="Tour, hoạt động và dịch vụ địa phương."
-        action="Khám phá"
-        onAction={() => openCategory('tour')}
-      />
-      {renderCards(
-        items.filter((item) => ['tour', 'activity', 'service'].includes(item.category)).slice(0, 8),
-        true,
-      )}
     </>
   );
 
@@ -554,11 +602,54 @@ export default function App() {
           <Text style={styles.pageSubtitle}>{heading.subtitle}</Text>
         </View>
 
+        {screen === 'browse' && experienceCategories.includes(category) && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.experienceTabs}
+          >
+            {experienceCategories.map((entryCategory) => {
+              const entry = browseCategories.find(
+                (value) => value.category === entryCategory,
+              );
+              if (!entry) return null;
+
+              return (
+                <Pressable
+                  key={entryCategory}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: category === entryCategory }}
+                  onPress={() => openCategory(entryCategory)}
+                  style={[
+                    styles.experienceTab,
+                    category === entryCategory && styles.experienceTabActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.experienceTabText,
+                      category === entryCategory && styles.experienceTabTextActive,
+                    ]}
+                  >
+                    {entry.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+
         <View style={styles.listingTools}>
           <SearchInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Tìm tên địa điểm, khách sạn, tour..."
+            placeholder={
+              screen === 'browse' && category === 'service'
+                ? 'Tìm xe, đưa đón, dịch vụ du lịch...'
+                : screen === 'browse' && category === 'tour'
+                  ? 'Tìm tour, hành trình, điểm khởi hành...'
+                  : 'Tìm tên địa điểm, khách sạn, tour...'
+            }
           />
           <Pressable
             accessibilityRole="button"
@@ -772,7 +863,9 @@ export default function App() {
                   onPress={() => void openWebsite(selectedItem.href)}
                   style={({ pressed }) => [styles.bookButton, pressed && styles.pressed]}
                 >
-                  <Text style={styles.bookButtonText}>Xem chi tiết trên website</Text>
+                  <Text style={styles.bookButtonText}>
+                    {itemDetailActionLabel(selectedItem.category)}
+                  </Text>
                   <Text style={styles.bookButtonArrow}>→</Text>
                 </Pressable>
               </View>
@@ -830,7 +923,7 @@ function BookingSearch({
   fallbackLocations: SiteLocation[];
   onSearch: (url: string) => void;
 }) {
-  const [kind, setKind] = useState<BookingKind>('hotel');
+  const [kind, setKind] = useState<BookingKind>('tour');
   const [locationName, setLocationName] = useState('');
   const [locationId, setLocationId] = useState<number | null>(null);
   const [startDate, setStartDate] = useState('');
@@ -1248,7 +1341,7 @@ function CatalogCard({
           {item.price !== undefined && item.price > 0 ? (
             <Text style={styles.cardPrice}>{formatPrice(item.price)}</Text>
           ) : (
-            <Text style={styles.cardLink}>Xem chi tiết</Text>
+            <Text style={styles.cardLink}>{itemActionLabel(item.category)}</Text>
           )}
           {item.rating !== undefined && item.rating > 0 && (
             <Text style={styles.cardRating}>★ {item.rating.toFixed(1)}</Text>
@@ -1666,9 +1759,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: 'rgba(10, 28, 19, 0.42)',
   },
+  heroShadeMobile: {
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-end',
+  },
   heroCopy: {
     maxWidth: 650,
     paddingBottom: 8,
+  },
+  heroCopyMobile: {
+    width: '100%',
   },
   heroEyebrow: {
     color: '#e3d1a5',
@@ -1687,6 +1790,10 @@ const styles = StyleSheet.create({
   heroTitleWide: {
     fontSize: 52,
     lineHeight: 58,
+  },
+  heroTitleCompact: {
+    fontSize: 28,
+    lineHeight: 34,
   },
   heroSubtitle: {
     maxWidth: 410,
@@ -2228,6 +2335,30 @@ const styles = StyleSheet.create({
     paddingTop: 27,
     paddingBottom: 13,
   },
+  experienceTabs: {
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  experienceTab: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+    backgroundColor: '#e9eee8',
+  },
+  experienceTabActive: {
+    backgroundColor: '#214f37',
+  },
+  experienceTabText: {
+    color: '#526b59',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  experienceTabTextActive: {
+    color: '#ffffff',
+  },
   eyebrow: {
     color: '#a44a39',
     fontSize: 10,
@@ -2589,6 +2720,24 @@ const styles = StyleSheet.create({
     borderColor: '#e5ebe3',
     borderRadius: 16,
     backgroundColor: '#ffffff',
+  },
+  loadingState: {
+    minHeight: 104,
+    marginHorizontal: 4,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#e5e9e4',
+    borderRadius: 14,
+    backgroundColor: '#ffffff',
+  },
+  loadingText: {
+    color: '#66766b',
+    fontSize: 12,
+    fontWeight: '600',
   },
   emptyIcon: {
     color: '#608169',
