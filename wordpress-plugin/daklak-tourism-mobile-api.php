@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dak Lak Tourism Mobile Catalog API
  * Description: Publishes the site's public tourism listings to the Dak Lak Tourism app.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires PHP: 7.4
  */
 
@@ -16,9 +16,10 @@ add_action(
 			'/catalog',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => 'daklak_tourism_mobile_catalog',
+				'callback'            => 'daklak_tourism_mobile_v111_catalog',
 				'permission_callback' => '__return_true',
-			)
+			),
+			true
 		);
 	}
 );
@@ -41,13 +42,13 @@ add_filter(
 	4
 );
 
-function daklak_tourism_mobile_catalog() {
+function daklak_tourism_mobile_v111_catalog() {
 	$post_types = get_post_types( array( 'public' => true ), 'objects' );
 	$items      = array();
 	$locations  = array();
 
 	foreach ( $post_types as $post_type ) {
-		$category = daklak_tourism_mobile_category( $post_type );
+		$category = daklak_tourism_mobile_v111_category( $post_type );
 		if ( null === $category ) {
 			continue;
 		}
@@ -66,7 +67,7 @@ function daklak_tourism_mobile_catalog() {
 		);
 
 		foreach ( $query->posts as $post ) {
-			$facets = daklak_tourism_mobile_facets( $post, $locations );
+			$facets = daklak_tourism_mobile_v111_facets( $post, $locations );
 			$excerpt = $post->post_excerpt ? $post->post_excerpt : $post->post_content;
 			$image   = get_the_post_thumbnail_url( $post->ID, 'large' );
 
@@ -88,12 +89,12 @@ function daklak_tourism_mobile_catalog() {
 				'facets'      => $facets,
 				'updatedAt'   => get_post_modified_time( 'c', true, $post ),
 				'publishedAt' => get_post_time( 'c', true, $post ),
-				'price'       => daklak_tourism_mobile_public_number(
+				'price'       => daklak_tourism_mobile_v111_public_number(
 					$post->ID,
 					array( 'price', 'min_price', 'price_from', 'hotel_min_price', 'tour_min_price' )
 				),
-				'rating'      => daklak_tourism_mobile_public_number( $post->ID, array( 'rate', 'rating' ) ),
-				'stars'       => daklak_tourism_mobile_public_number( $post->ID, array( 'star_rate', 'hotel_star' ) ),
+				'rating'      => daklak_tourism_mobile_v111_public_number( $post->ID, array( 'rate', 'rating' ) ),
+				'stars'       => daklak_tourism_mobile_v111_public_number( $post->ID, array( 'star_rate', 'hotel_star' ) ),
 			);
 		}
 
@@ -118,7 +119,7 @@ function daklak_tourism_mobile_catalog() {
 	);
 }
 
-function daklak_tourism_mobile_category( $post_type ) {
+function daklak_tourism_mobile_v111_category( $post_type ) {
 	if ( 'post' === $post_type->name ) {
 		return 'article';
 	}
@@ -145,7 +146,7 @@ function daklak_tourism_mobile_category( $post_type ) {
 	return null;
 }
 
-function daklak_tourism_mobile_facets( $post, &$locations ) {
+function daklak_tourism_mobile_v111_facets( $post, &$locations ) {
 	$facets     = array();
 	$taxonomies = get_object_taxonomies( $post->post_type, 'objects' );
 
@@ -186,7 +187,7 @@ function daklak_tourism_mobile_facets( $post, &$locations ) {
 	return $facets;
 }
 
-function daklak_tourism_mobile_public_number( $post_id, $keys ) {
+function daklak_tourism_mobile_v111_public_number( $post_id, $keys ) {
 	foreach ( $keys as $key ) {
 		$value = get_post_meta( $post_id, $key, true );
 		if ( is_scalar( $value ) && is_numeric( $value ) ) {

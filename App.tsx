@@ -420,7 +420,7 @@ export default function App() {
           message={
             emptyMessage ??
             (isLive && screen === 'browse' && category === 'article'
-              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
+              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
               : isLive
                 ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
                 : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.')
@@ -616,7 +616,7 @@ export default function App() {
             items.filter((item) => item.category === 'article').slice(0, 8),
             true,
             isLive
-              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
+              ? 'Bật plugin Dak Lak Tourism Mobile Catalog API phiên bản 1.1.1 và bảo đảm bài viết ở trạng thái Đã xuất bản.'
               : undefined,
           )}
         </>

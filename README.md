@@ -25,16 +25,21 @@ mục có nút **Đồng bộ** để cập nhật ngay. Bài viết đồng b�
 khai ở trạng thái **Đã xuất bản** (không phải bản nháp). Nên đặt ảnh đại diện để
 app dùng đúng ảnh bài viết. Để nội dung mới/sửa trên WordPress xuất hiện trong app:
 
-1. Tạo file ZIP từ thư mục `wordpress-plugin` (trên Windows có thể chạy ở thư
-   mục dự án):
+1. Tạo file ZIP có thư mục gốc `daklak-tourism-mobile-api` (trên Windows, chạy
+   ở thư mục dự án):
 
    ```powershell
-   Compress-Archive -Path .\wordpress-plugin -DestinationPath .\daklak-tourism-mobile-api.zip -Force
+   $stage = Join-Path $env:TEMP ('daklak-tourism-' + [guid]::NewGuid())
+   $plugin = Join-Path $stage 'daklak-tourism-mobile-api'
+   New-Item -ItemType Directory -Path $plugin | Out-Null
+   Copy-Item .\wordpress-plugin\daklak-tourism-mobile-api.php $plugin
+   Compress-Archive -Path $plugin -DestinationPath .\daklak-tourism-mobile-api-v1.1.1.zip -Force
+   Remove-Item -LiteralPath $stage -Recurse -Force
    ```
 
 2. Trong trang quản trị WordPress, vào **Plugins → Add New Plugin → Upload
-   Plugin**, chọn file `daklak-tourism-mobile-api.zip`, cài đặt rồi kích hoạt.
-   Nếu đang dùng plugin v1.0, hãy thay bằng bản v1.1 để đồng bộ thêm bài viết.
+   Plugin**, chọn file `daklak-tourism-mobile-api-v1.1.1.zip`, cài đặt rồi
+   kích hoạt. Nếu có bản cũ hoặc bản trùng, hãy tắt và xóa bản cũ trước khi cài.
 3. Mở `https://testweb.daklaktourism.com/wp-json/daklak-tourism/v1/catalog`.
    Endpoint trả danh sách nội dung công khai để xác nhận plugin đã hoạt động.
 4. Mở app và nhấn **Đồng bộ**. Nếu website có cache, xóa cache sau khi kích hoạt
