@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   Alert,
   ActivityIndicator,
@@ -34,6 +35,7 @@ import { fetchLiveCatalog } from './catalog-api';
 type Screen = 'home' | 'browse' | 'search' | 'saved';
 type BookingKind = 'tour';
 type SortOrder = 'recommended' | 'recent' | 'name-asc' | 'price-asc' | 'price-desc';
+type MaterialIconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 const categoryLabels: Record<CatalogCategory, string> = {
   destination: 'Điểm đến',
@@ -44,13 +46,13 @@ const categoryLabels: Record<CatalogCategory, string> = {
   article: 'Bài viết',
 };
 
-const categoryIcons: Record<CatalogCategory, string> = {
-  destination: '⌖',
-  hotel: '⌂',
-  tour: '✦',
-  activity: '◉',
-  service: '↗',
-  article: '▤',
+const categoryIcons: Record<CatalogCategory, MaterialIconName> = {
+  destination: 'map-marker-outline',
+  hotel: 'bed-outline',
+  tour: 'ticket-confirmation-outline',
+  activity: 'hiking',
+  service: 'car-outline',
+  article: 'newspaper-variant-outline',
 };
 
 const experienceCategories: CatalogCategory[] = ['tour', 'activity', 'service'];
@@ -151,6 +153,20 @@ function websiteDate(value: string): string | null {
 function websiteDateRange(value: string): string | null {
   const date = parseDate(value);
   return date ? `${date.day}/${date.month}/${date.year} 07:00 am` : null;
+}
+
+function dateInputValue(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+function dateFieldValue(date: Date): string {
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
 }
 
 function buildBookingUrl(input: {
@@ -687,7 +703,12 @@ export default function App() {
             onPress={() => setFilterOpen(true)}
             style={({ pressed }) => [styles.filterButton, pressed && styles.pressed]}
           >
-            <Text style={styles.filterButtonIcon}>☷</Text>
+            <MaterialCommunityIcons
+              name="tune-variant"
+              size={18}
+              color="#315e49"
+              style={styles.filterButtonIcon}
+            />
             <Text style={styles.filterButtonText}>Lọc & sắp xếp</Text>
             {filterCount > 0 && (
               <View style={styles.filterCount}>
@@ -766,7 +787,7 @@ export default function App() {
             onPress={() => void openWebsite('tel:+84819006081')}
             style={[styles.hotline, isCompactHeader && styles.hotlineCompact]}
           >
-            <Text style={styles.hotlineIcon}>☎</Text>
+            <MaterialCommunityIcons name="phone-outline" size={16} color="#99412f" />
             <Text style={[styles.hotlineText, isCompactHeader && styles.hotlineTextCompact]}>
               081 900 6081
             </Text>
@@ -796,25 +817,25 @@ export default function App() {
         {!isWide && (
           <View style={styles.bottomNavigation}>
             <NavigationButton
-              icon="⌂"
+              icon={screen === 'home' ? 'compass' : 'compass-outline'}
               label="Khám phá"
               active={screen === 'home'}
               onPress={() => setScreen('home')}
             />
             <NavigationButton
-              icon="✦"
+              icon={screen === 'browse' && category === 'tour' ? 'ticket-confirmation' : 'ticket-confirmation-outline'}
               label="Đặt tour"
               active={screen === 'browse' && category === 'tour'}
               onPress={() => openCategory('tour')}
             />
             <NavigationButton
-              icon="⌖"
+              icon={screen === 'browse' && category === 'destination' ? 'map-marker' : 'map-marker-outline'}
               label="Điểm đến"
               active={screen === 'browse' && category === 'destination'}
               onPress={() => openCategory('destination')}
             />
             <NavigationButton
-              icon="♡"
+              icon={screen === 'saved' ? 'heart' : 'heart-outline'}
               label="Đã lưu"
               active={screen === 'saved'}
               onPress={() => setScreen('saved')}
@@ -928,7 +949,7 @@ export default function App() {
                     onPress={() => void openWebsite('tel:+84819006081')}
                     style={({ pressed }) => [styles.detailCallButton, pressed && styles.pressed]}
                   >
-                    <Text style={styles.detailCallIcon}>☎</Text>
+                    <MaterialCommunityIcons name="phone-outline" size={19} color="#285e41" />
                   </Pressable>
                 )}
                 <Pressable
@@ -963,7 +984,7 @@ function SearchInput({
 }) {
   return (
     <View style={styles.searchInputWrap}>
-      <Text style={styles.searchIcon}>⌕</Text>
+      <MaterialCommunityIcons name="magnify" size={21} color="#698174" style={styles.searchIcon} />
       <TextInput
         accessibilityLabel={placeholder}
         value={value}
@@ -980,7 +1001,7 @@ function SearchInput({
           onPress={() => onChangeText('')}
           hitSlop={8}
         >
-          <Text style={styles.clearSearch}>×</Text>
+          <MaterialCommunityIcons name="close" size={18} color="#758178" />
         </Pressable>
       )}
     </View>
@@ -1000,10 +1021,11 @@ function BookingSearch({
 }) {
   const [locationName, setLocationName] = useState('');
   const [locationId, setLocationId] = useState<number | null>(null);
-  const [startDate, setStartDate] = useState('');
+  const [startDate, setStartDate] = useState<Date | null>(null);
   const [adults, setAdults] = useState(1);
   const [selectedFacet, setSelectedFacet] = useState<CatalogFacet | null>(null);
   const [locationFocused, setLocationFocused] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const locationOptions = locations.length > 0 ? locations : fallbackLocations;
   const locationMatches = locationOptions
@@ -1012,17 +1034,12 @@ function BookingSearch({
     )
     .slice(0, 5);
   const submit = () => {
-    if (startDate.trim() && !parseDate(startDate)) {
-      Alert.alert('Ngày khởi hành chưa hợp lệ', 'Nhập ngày theo định dạng ngày/tháng/năm.');
-      return;
-    }
-
     onSearch(
       buildBookingUrl({
         kind: 'tour',
         locationName,
         locationId,
-        startDate,
+        startDate: startDate ? dateInputValue(startDate) : '',
         adults,
         facet: selectedFacet,
       }),
@@ -1030,7 +1047,8 @@ function BookingSearch({
   };
 
   return (
-    <View style={styles.bookingCard}>
+    <>
+      <View style={styles.bookingCard}>
       <View style={styles.bookingTop}>
         <View>
           <Text style={styles.bookingEyebrow}>BẮT ĐẦU HÀNH TRÌNH</Text>
@@ -1068,7 +1086,7 @@ function BookingSearch({
                   }}
                   style={styles.suggestion}
                 >
-                  <Text style={styles.suggestionIcon}>⌖</Text>
+                  <MaterialCommunityIcons name="map-marker-outline" size={18} color="#467252" />
                   <Text style={styles.suggestionText}>{location.name}</Text>
                 </Pressable>
               ))}
@@ -1079,9 +1097,9 @@ function BookingSearch({
         <View style={styles.bookingSecondaryFields}>
           <BookingDateField
             label="NGÀY KHỞI HÀNH"
-            value={startDate}
-            placeholder="dd/mm/yyyy"
-            onChangeText={setStartDate}
+            value={startDate ? dateFieldValue(startDate) : ''}
+            placeholder="Chọn ngày"
+            onPress={() => setDatePickerOpen(true)}
           />
           <GuestCounter label="SỐ KHÁCH" value={adults} min={1} onChange={setAdults} />
         </View>
@@ -1116,9 +1134,19 @@ function BookingSearch({
         style={({ pressed }) => [styles.bookingSubmit, pressed && styles.pressed]}
       >
         <Text style={styles.bookingSubmitText}>Tìm tour phù hợp</Text>
-        <Text style={styles.bookingSubmitIcon}>→</Text>
+        <MaterialCommunityIcons name="arrow-right" size={19} color="#ffffff" />
       </Pressable>
-    </View>
+      </View>
+      <DatePickerModal
+        visible={datePickerOpen}
+        selectedDate={startDate}
+        onClose={() => setDatePickerOpen(false)}
+        onSelect={(date) => {
+          setStartDate(date);
+          setDatePickerOpen(false);
+        }}
+      />
+    </>
   );
 }
 
@@ -1126,26 +1154,216 @@ function BookingDateField({
   label,
   value,
   placeholder,
-  onChangeText,
+  onPress,
 }: {
   label: string;
   value: string;
   placeholder: string;
-  onChangeText: (value: string) => void;
+  onPress: () => void;
 }) {
   return (
-    <View style={styles.bookingField}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value || placeholder}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.bookingField,
+        styles.bookingDateField,
+        pressed && styles.pressed,
+      ]}
+    >
       <Text style={styles.fieldLabel}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#8c9792"
-        keyboardType="numbers-and-punctuation"
-        style={styles.bookingInput}
-      />
-    </View>
+      <View style={styles.bookingDateValueRow}>
+        <Text style={value ? styles.bookingDateValue : styles.bookingDatePlaceholder}>
+          {value || placeholder}
+        </Text>
+        <MaterialCommunityIcons name="calendar-month-outline" size={19} color="#4d7359" />
+      </View>
+    </Pressable>
+  );
+}
+
+function DatePickerModal({
+  visible,
+  selectedDate,
+  onClose,
+  onSelect,
+}: {
+  visible: boolean;
+  selectedDate: Date | null;
+  onClose: () => void;
+  onSelect: (date: Date) => void;
+}) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [visibleMonth, setVisibleMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1),
+  );
+  const [draftDate, setDraftDate] = useState<Date | null>(selectedDate);
+
+  useEffect(() => {
+    if (!visible) return;
+    const focusDate = selectedDate ?? new Date();
+    setVisibleMonth(new Date(focusDate.getFullYear(), focusDate.getMonth(), 1));
+    setDraftDate(selectedDate);
+  }, [selectedDate, visible]);
+
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const day = index - firstDayOffset + 1;
+    return day > 0 && day <= daysInMonth ? new Date(year, month, day) : null;
+  });
+  const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const isPreviousMonthDisabled = visibleMonth.getTime() <= currentMonth.getTime();
+  const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={styles.calendarBackdrop}>
+        <Pressable
+          accessibilityLabel="Đóng lịch"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.calendarSheet}>
+          <View style={styles.calendarHandle} />
+          <View style={styles.calendarHeader}>
+            <View>
+              <Text style={styles.calendarEyebrow}>LỊCH TRÌNH CỦA BẠN</Text>
+              <Text style={styles.calendarTitle}>Chọn ngày khởi hành</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đóng lịch"
+              onPress={onClose}
+              style={styles.calendarClose}
+            >
+              <MaterialCommunityIcons name="close" size={20} color="#59665b" />
+            </Pressable>
+          </View>
+
+          <View style={styles.calendarMonthRow}>
+            <Text style={styles.calendarMonth}>
+              {new Intl.DateTimeFormat('vi-VN', {
+                month: 'long',
+                year: 'numeric',
+              }).format(visibleMonth)}
+            </Text>
+            <View style={styles.calendarMonthControls}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tháng trước"
+                disabled={isPreviousMonthDisabled}
+                onPress={() =>
+                  setVisibleMonth((value) =>
+                    new Date(value.getFullYear(), value.getMonth() - 1, 1),
+                  )
+                }
+                style={[
+                  styles.calendarArrowButton,
+                  isPreviousMonthDisabled && styles.calendarArrowButtonDisabled,
+                ]}
+              >
+                <MaterialCommunityIcons name="chevron-left" size={21} color="#355d42" />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tháng sau"
+                onPress={() =>
+                  setVisibleMonth((value) =>
+                    new Date(value.getFullYear(), value.getMonth() + 1, 1),
+                  )
+                }
+                style={styles.calendarArrowButton}
+              >
+                <MaterialCommunityIcons name="chevron-right" size={21} color="#355d42" />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.calendarWeekdays}>
+            {weekdays.map((weekday) => (
+              <View key={weekday} style={styles.calendarCell}>
+                <Text style={styles.calendarWeekday}>{weekday}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.calendarGrid}>
+            {days.map((date, index) => {
+              if (!date) {
+                return <View key={`empty-${index}`} style={styles.calendarCell} />;
+              }
+
+              const isSelected =
+                draftDate !== null &&
+                draftDate.getFullYear() === date.getFullYear() &&
+                draftDate.getMonth() === date.getMonth() &&
+                draftDate.getDate() === date.getDate();
+              const isToday =
+                today.getFullYear() === date.getFullYear() &&
+                today.getMonth() === date.getMonth() &&
+                today.getDate() === date.getDate();
+              const isPast = date.getTime() < today.getTime();
+
+              return (
+                <View key={dateInputValue(date)} style={styles.calendarCell}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={dateFieldValue(date)}
+                    accessibilityState={{ selected: isSelected, disabled: isPast }}
+                    disabled={isPast}
+                    onPress={() => setDraftDate(date)}
+                    style={[
+                      styles.calendarDay,
+                      isToday && styles.calendarDayToday,
+                      isSelected && styles.calendarDaySelected,
+                      isPast && styles.calendarDayDisabled,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calendarDayText,
+                        isToday && styles.calendarDayTodayText,
+                        isSelected && styles.calendarDaySelectedText,
+                        isPast && styles.calendarDayDisabledText,
+                      ]}
+                    >
+                      {date.getDate()}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+          <Text style={styles.calendarHint}>Ngày khởi hành theo giờ địa phương</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!draftDate}
+            onPress={() => {
+              if (draftDate) onSelect(draftDate);
+            }}
+            style={({ pressed }) => [
+              styles.calendarConfirm,
+              !draftDate && styles.calendarConfirmDisabled,
+              pressed && draftDate && styles.pressed,
+            ]}
+          >
+            <Text style={styles.calendarConfirmText}>
+              {draftDate ? `Chọn ${dateFieldValue(draftDate)}` : 'Chọn ngày khởi hành'}
+            </Text>
+            <MaterialCommunityIcons name="arrow-right" size={19} color="#ffffff" />
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1170,7 +1388,7 @@ function GuestCounter({
           onPress={() => onChange(Math.max(min, value - 1))}
           style={styles.counterButton}
         >
-          <Text style={styles.counterButtonText}>−</Text>
+          <MaterialCommunityIcons name="minus" size={16} color="#365e43" />
         </Pressable>
         <Text style={styles.counterValue}>{value}</Text>
         <Pressable
@@ -1179,7 +1397,7 @@ function GuestCounter({
           onPress={() => onChange(value + 1)}
           style={styles.counterButton}
         >
-          <Text style={styles.counterButtonText}>+</Text>
+          <MaterialCommunityIcons name="plus" size={16} color="#365e43" />
         </Pressable>
       </View>
     </View>
@@ -1237,7 +1455,7 @@ function CategoryChip({
   count,
   onPress,
 }: {
-  icon: string;
+  icon: MaterialIconName;
   title: string;
   count: number;
   onPress: () => void;
@@ -1249,7 +1467,7 @@ function CategoryChip({
       style={({ pressed }) => [styles.categoryChip, pressed && styles.pressed]}
     >
       <View style={styles.categoryChipIconWrap}>
-        <Text style={styles.categoryChipIcon}>{icon}</Text>
+        <MaterialCommunityIcons name={icon} size={19} color="#315f42" />
       </View>
       <Text style={styles.categoryChipTitle}>{title}</Text>
       <Text style={styles.categoryChipCount}>{count}</Text>
@@ -1312,7 +1530,12 @@ function CatalogCard({
         >
           {imageFailed ? (
             <View style={styles.cardImageFallback}>
-              <Text style={styles.cardImageFallbackIcon}>{categoryIcons[item.category]}</Text>
+              <MaterialCommunityIcons
+                name={categoryIcons[item.category]}
+                size={32}
+                color="#54735c"
+                style={styles.cardImageFallbackIcon}
+              />
               <Text style={styles.cardImageFallbackLabel}>Đắk Lắk Tourism</Text>
             </View>
           ) : (
@@ -1604,7 +1827,7 @@ function NavigationButton({
   active,
   onPress,
 }: {
-  icon: string;
+  icon: MaterialIconName;
   label: string;
   active: boolean;
   onPress: () => void;
@@ -1617,7 +1840,13 @@ function NavigationButton({
       onPress={onPress}
       style={styles.navigationButton}
     >
-      <Text style={[styles.navigationIcon, active && styles.navigationIconActive]}>{icon}</Text>
+      <View style={[styles.navigationIconWrap, active && styles.navigationIconWrapActive]}>
+        <MaterialCommunityIcons
+          name={icon}
+          size={21}
+          color={active ? '#245b40' : '#858e85'}
+        />
+      </View>
       <Text style={[styles.navigationLabel, active && styles.navigationLabelActive]}>{label}</Text>
     </Pressable>
   );
@@ -1762,7 +1991,7 @@ const styles = StyleSheet.create({
   },
   hotlineText: {
     color: '#99412f',
-    fontSize: 12,
+    fontSize: 16,
     fontWeight: '800',
   },
   hotlineTextCompact: {
@@ -1941,6 +2170,28 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: '#fffefa',
   },
+  bookingDateField: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'center',
+  },
+  bookingDateValueRow: {
+    marginTop: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  bookingDateValue: {
+    color: '#25372b',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  bookingDatePlaceholder: {
+    color: '#8c9792',
+    fontSize: 16,
+    fontWeight: '500',
+  },
   locationField: {
     position: 'relative',
     width: '100%',
@@ -1961,7 +2212,7 @@ const styles = StyleSheet.create({
     padding: 0,
     marginTop: 5,
     color: '#25372b',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
   },
   suggestions: {
@@ -1988,20 +2239,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 9,
   },
-  suggestionIcon: {
-    color: '#467252',
-    fontSize: 16,
-  },
   suggestionText: {
     color: '#26372c',
     fontSize: 13,
-  },
-  guestFields: {
-    flexGrow: 1,
-    flexBasis: 235,
-    minWidth: 220,
-    flexDirection: 'row',
-    gap: 8,
   },
   guestCounter: {
     flex: 1,
@@ -2021,23 +2261,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   counterButton: {
-    width: 25,
-    height: 25,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#e0e6df',
-    borderRadius: 8,
-  },
-  counterButtonText: {
-    color: '#365e43',
-    fontSize: 16,
-    fontWeight: '700',
+    borderRadius: 16,
+    backgroundColor: '#f0f4ed',
   },
   counterValue: {
     color: '#26372c',
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '900',
   },
   bookingFacetBlock: {
     marginTop: 14,
@@ -2077,13 +2311,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: '#245b40',
   },
-  bookingSubmitIcon: {
-    color: '#ffffff',
-    fontSize: 19,
-  },
   bookingSubmitText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
   },
   syncBanner: {
@@ -2207,11 +2437,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: '#edf2e8',
-  },
-  categoryChipIcon: {
-    color: '#315f42',
-    fontSize: 18,
-    fontWeight: '800',
   },
   categoryChipTitle: {
     marginTop: 6,
@@ -2466,7 +2691,7 @@ const styles = StyleSheet.create({
   searchInputWrap: {
     flex: 1,
     minWidth: 0,
-    minHeight: 47,
+    minHeight: 52,
     paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2477,23 +2702,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   searchIcon: {
-    color: '#698174',
-    fontSize: 22,
+    width: 22,
+    height: 22,
   },
   searchInput: {
     flex: 1,
     minWidth: 0,
     paddingVertical: 8,
     color: '#24352a',
-    fontSize: 12,
+    fontSize: 16,
   },
   clearSearch: {
     color: '#758178',
     fontSize: 20,
   },
   filterButton: {
-    minHeight: 47,
-    paddingHorizontal: 13,
+    minHeight: 52,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2504,8 +2729,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   filterButtonIcon: {
-    color: '#315e49',
-    fontSize: 17,
+    width: 18,
+    height: 18,
   },
   filterButtonText: {
     color: '#315e49',
@@ -2546,6 +2771,166 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(13, 27, 18, 0.48)',
+  },
+  calendarBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(18, 30, 22, 0.48)',
+  },
+  calendarSheet: {
+    width: '100%',
+    maxWidth: 480,
+    maxHeight: '94%',
+    alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingBottom: 22,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: '#fffefa',
+  },
+  calendarHandle: {
+    width: 38,
+    height: 4,
+    alignSelf: 'center',
+    marginTop: 10,
+    marginBottom: 17,
+    borderRadius: 2,
+    backgroundColor: '#d9ded5',
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  calendarEyebrow: {
+    color: '#af573d',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  calendarTitle: {
+    marginTop: 3,
+    color: '#203128',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  calendarClose: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+    backgroundColor: '#f0f2eb',
+  },
+  calendarMonthRow: {
+    minHeight: 56,
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  calendarMonth: {
+    color: '#2a3b2e',
+    fontSize: 16,
+    fontWeight: '900',
+    textTransform: 'capitalize',
+  },
+  calendarMonthControls: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  calendarArrowButton: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#e5e9df',
+    borderRadius: 19,
+    backgroundColor: '#ffffff',
+  },
+  calendarArrowButtonDisabled: {
+    opacity: 0.38,
+  },
+  calendarWeekdays: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eef0e9',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingTop: 5,
+  },
+  calendarCell: {
+    width: '14.2857%',
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarWeekday: {
+    color: '#9a9d91',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  calendarDay: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 18,
+  },
+  calendarDayToday: {
+    borderColor: '#719277',
+  },
+  calendarDaySelected: {
+    borderColor: '#245b40',
+    backgroundColor: '#245b40',
+  },
+  calendarDayDisabled: {
+    opacity: 0.35,
+  },
+  calendarDayText: {
+    color: '#334337',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  calendarDayTodayText: {
+    color: '#245b40',
+    fontWeight: '900',
+  },
+  calendarDaySelectedText: {
+    color: '#ffffff',
+    fontWeight: '900',
+  },
+  calendarDayDisabledText: {
+    color: '#8a9088',
+  },
+  calendarHint: {
+    marginTop: 5,
+    color: '#81897e',
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  calendarConfirm: {
+    minHeight: 52,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 15,
+    backgroundColor: '#245b40',
+  },
+  calendarConfirmDisabled: {
+    opacity: 0.55,
+  },
+  calendarConfirmText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '900',
   },
   filterSheet: {
     maxHeight: '90%',
@@ -2640,7 +3025,7 @@ const styles = StyleSheet.create({
   },
   priceInput: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: '#e1e8e0',
@@ -2934,15 +3319,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
   },
-  navigationIcon: {
-    color: '#87938b',
-    fontSize: 19,
-    lineHeight: 22,
+  navigationIconWrap: {
+    minWidth: 54,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
   },
-  navigationIconActive: {
-    color: '#b04d37',
+  navigationIconWrapActive: {
+    backgroundColor: '#eaf2e8',
   },
   navigationLabel: {
     color: '#88928b',
