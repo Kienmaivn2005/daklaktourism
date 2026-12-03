@@ -19,6 +19,7 @@ const categories: CatalogCategory[] = [
   'tour',
   'activity',
   'service',
+  'article',
 ];
 
 const endpoint = `${siteUrl}/wp-json/daklak-tourism/v1/catalog`;
@@ -95,6 +96,7 @@ function parseItem(value: unknown): CatalogItem | null {
     excerpt: typeof value.excerpt === 'string' ? value.excerpt : undefined,
     facets,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : undefined,
+    publishedAt: typeof value.publishedAt === 'string' ? value.publishedAt : undefined,
     price,
     rating,
     stars,

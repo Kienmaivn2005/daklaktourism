@@ -40,6 +40,7 @@ const categoryLabels: Record<CatalogCategory, string> = {
   tour: 'Tour',
   activity: 'Hoạt động',
   service: 'Dịch vụ',
+  article: 'Bài viết',
 };
 
 const categoryIcons: Record<CatalogCategory, string> = {
@@ -48,6 +49,7 @@ const categoryIcons: Record<CatalogCategory, string> = {
   tour: '✦',
   activity: '◉',
   service: '↗',
+  article: '▤',
 };
 
 const bookingTabs: Array<{ kind: BookingKind; label: string; icon: string }> = [
@@ -90,6 +92,11 @@ const browseCategories: Array<{
     title: 'Dịch vụ du lịch',
     subtitle: 'Xe đưa đón, thuê xe và tiện ích đồng hành cùng chuyến đi.',
   },
+  {
+    category: 'article',
+    title: 'Bài viết',
+    subtitle: 'Cẩm nang, kinh nghiệm và câu chuyện khám phá từ website.',
+  },
 ];
 
 const bookingPaths: Record<BookingKind, string> = {
@@ -115,12 +122,14 @@ function facetKey(facet: CatalogFacet): string {
 function itemActionLabel(category: CatalogCategory): string {
   if (category === 'tour') return 'Xem lịch trình';
   if (category === 'service') return 'Xem dịch vụ';
+  if (category === 'article') return 'Đọc bài viết';
   return 'Xem chi tiết';
 }
 
 function itemDetailActionLabel(category: CatalogCategory): string {
   if (category === 'tour') return 'Xem lịch trình và đặt tour';
   if (category === 'service') return 'Xem dịch vụ trên website';
+  if (category === 'article') return 'Đọc bài viết trên website';
   return 'Xem chi tiết trên website';
 }
 
@@ -562,6 +571,21 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'activity').slice(0, 8), true)}
 
+      {items.some((item) => item.category === 'article') && (
+        <>
+          <SectionHeading
+            title="Cẩm nang & bài viết"
+            subtitle="Kinh nghiệm, điểm đến và câu chuyện du lịch mới nhất."
+            action="Tất cả bài viết"
+            onAction={() => openCategory('article')}
+          />
+          {renderCards(
+            items.filter((item) => item.category === 'article').slice(0, 8),
+            true,
+          )}
+        </>
+      )}
+
       <SectionHeading
         title="Điểm đến được yêu thích"
         subtitle="Những nơi đáng để bắt đầu hành trình."
@@ -648,6 +672,8 @@ export default function App() {
                 ? 'Tìm xe, đưa đón, dịch vụ du lịch...'
                 : screen === 'browse' && category === 'tour'
                   ? 'Tìm tour, hành trình, điểm khởi hành...'
+                  : screen === 'browse' && category === 'article'
+                    ? 'Tìm bài viết, cẩm nang du lịch...'
                   : 'Tìm tên địa điểm, khách sạn, tour...'
             }
           />
@@ -706,8 +732,8 @@ export default function App() {
               <HeaderLink label="Điểm đến" active={screen === 'browse' && category === 'destination'} onPress={() => openCategory('destination')} />
               <HeaderLink label="Lưu trú" active={screen === 'browse' && category === 'hotel'} onPress={() => openCategory('hotel')} />
               <HeaderLink label="Tours" active={screen === 'browse' && category === 'tour'} onPress={() => openCategory('tour')} />
-              <HeaderLink label="Hoạt động" active={screen === 'browse' && category === 'activity'} onPress={() => openCategory('activity')} />
               <HeaderLink label="Dịch vụ" active={screen === 'browse' && category === 'service'} onPress={() => openCategory('service')} />
+              <HeaderLink label="Bài viết" active={screen === 'browse' && category === 'article'} onPress={() => openCategory('article')} />
             </View>
           )}
 
@@ -1291,6 +1317,10 @@ function CatalogCard({
   onToggleSaved: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const publishedDate =
+    item.category === 'article' && item.publishedAt
+      ? formatPublishedAt(item.publishedAt)
+      : null;
   return (
     <View style={[styles.card, { width }]}>
       <View style={styles.cardImageFrame}>
@@ -1337,6 +1367,7 @@ function CatalogCard({
         {!!item.excerpt && (
           <Text numberOfLines={2} style={styles.cardExcerpt}>{item.excerpt}</Text>
         )}
+        {publishedDate && <Text style={styles.articleDate}>{publishedDate}</Text>}
         <View style={styles.cardFooter}>
           {item.price !== undefined && item.price > 0 ? (
             <Text style={styles.cardPrice}>{formatPrice(item.price)}</Text>
@@ -1393,6 +1424,17 @@ function FilterModal({
     group.facets.push(facet);
     groups.set(facet.taxonomy, group);
   }
+  const sortOptions: Array<[SortOrder, string]> = [
+    ['recommended', 'Nổi bật'],
+    ['recent', 'Mới cập nhật'],
+    ['name-asc', 'Tên A–Z'],
+    ...(category === 'article'
+      ? []
+      : ([
+          ['price-asc', 'Giá thấp trước'],
+          ['price-desc', 'Giá cao trước'],
+        ] as Array<[SortOrder, string]>)),
+  ];
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -1420,13 +1462,7 @@ function FilterModal({
           >
             <FilterGroup title="Sắp xếp theo">
               <View style={styles.filterChoices}>
-                {([
-                  ['recommended', 'Nổi bật'],
-                  ['recent', 'Mới cập nhật'],
-                  ['name-asc', 'Tên A–Z'],
-                  ['price-asc', 'Giá thấp trước'],
-                  ['price-desc', 'Giá cao trước'],
-                ] as Array<[SortOrder, string]>).map(([value, label]) => (
+                {sortOptions.map(([value, label]) => (
                   <FilterPill
                     key={value}
                     label={label}
@@ -1454,29 +1490,31 @@ function FilterModal({
 
             {(minPrice !== '' || maxPrice !== '' || facets.length > 0) && (
               <>
-                <FilterGroup title="Khoảng giá (đ)">
-                  <View style={styles.priceFields}>
-                    <TextInput
-                      accessibilityLabel="Giá thấp nhất"
-                      keyboardType="number-pad"
-                      value={minPrice}
-                      onChangeText={onMinPriceChange}
-                      placeholder="Từ"
-                      placeholderTextColor="#8c9792"
-                      style={styles.priceInput}
-                    />
-                    <Text style={styles.priceDash}>—</Text>
-                    <TextInput
-                      accessibilityLabel="Giá cao nhất"
-                      keyboardType="number-pad"
-                      value={maxPrice}
-                      onChangeText={onMaxPriceChange}
-                      placeholder="Đến"
-                      placeholderTextColor="#8c9792"
-                      style={styles.priceInput}
-                    />
-                  </View>
-                </FilterGroup>
+                {category !== 'article' && (
+                  <FilterGroup title="Khoảng giá (đ)">
+                    <View style={styles.priceFields}>
+                      <TextInput
+                        accessibilityLabel="Giá thấp nhất"
+                        keyboardType="number-pad"
+                        value={minPrice}
+                        onChangeText={onMinPriceChange}
+                        placeholder="Từ"
+                        placeholderTextColor="#8c9792"
+                        style={styles.priceInput}
+                      />
+                      <Text style={styles.priceDash}>—</Text>
+                      <TextInput
+                        accessibilityLabel="Giá cao nhất"
+                        keyboardType="number-pad"
+                        value={maxPrice}
+                        onChangeText={onMaxPriceChange}
+                        placeholder="Đến"
+                        placeholderTextColor="#8c9792"
+                        style={styles.priceInput}
+                      />
+                    </View>
+                  </FilterGroup>
+                )}
 
                 {[...groups.entries()].map(([taxonomy, group]) => (
                   <FilterGroup key={taxonomy} title={group.label}>
@@ -1622,6 +1660,16 @@ function sortLabel(sort: SortOrder): string {
 
 function formatPrice(price: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(price)} ₫`;
+}
+
+function formatPublishedAt(value: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
 }
 
 function formatUpdatedAt(value: string): string {
@@ -2307,6 +2355,12 @@ const styles = StyleSheet.create({
     color: '#78837b',
     fontSize: 10,
     lineHeight: 15,
+  },
+  articleDate: {
+    marginTop: 7,
+    color: '#8a6c58',
+    fontSize: 10,
+    fontWeight: '700',
   },
   cardFooter: {
     minHeight: 20,

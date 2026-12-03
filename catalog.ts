@@ -5,7 +5,8 @@ export type CatalogCategory =
   | 'hotel'
   | 'tour'
   | 'activity'
-  | 'service';
+  | 'service'
+  | 'article';
 
 export type CatalogFacet = {
   id: number;
@@ -24,6 +25,7 @@ export type CatalogItem = {
   excerpt?: string;
   facets?: CatalogFacet[];
   updatedAt?: string;
+  publishedAt?: string;
   price?: number;
   rating?: number;
   stars?: number;
