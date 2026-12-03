@@ -418,7 +418,11 @@ export default function App() {
     />
   );
 
-  const renderCards = (list: CatalogItem[], compact = false) => {
+  const renderCards = (
+    list: CatalogItem[],
+    compact = false,
+    emptyMessage?: string,
+  ) => {
     if (list.length === 0) {
       if (!initialSyncComplete) {
         return (
@@ -433,9 +437,12 @@ export default function App() {
         <EmptyState
           title="Chưa có nội dung phù hợp"
           message={
-            isLive
-              ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
-              : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.'
+            emptyMessage ??
+            (isLive && screen === 'browse' && category === 'article'
+              ? 'Cập nhật plugin WordPress lên phiên bản 1.1 để đồng bộ bài viết.'
+              : isLive
+                ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
+                : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.')
           }
           onClear={clearFilters}
         />
@@ -571,7 +578,7 @@ export default function App() {
       />
       {renderCards(items.filter((item) => item.category === 'activity').slice(0, 8), true)}
 
-      {items.some((item) => item.category === 'article') && (
+      {(isLive || items.some((item) => item.category === 'article')) && (
         <>
           <SectionHeading
             title="Cẩm nang & bài viết"
@@ -582,6 +589,9 @@ export default function App() {
           {renderCards(
             items.filter((item) => item.category === 'article').slice(0, 8),
             true,
+            isLive
+              ? 'Cập nhật plugin WordPress lên phiên bản 1.1 để đồng bộ bài viết.'
+              : undefined,
           )}
         </>
       )}
