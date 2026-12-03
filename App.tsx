@@ -819,9 +819,33 @@ export default function App() {
         >
           {screen === 'home' ? renderHome() : renderListing()}
           <View style={styles.footer}>
-            <Text style={styles.footerBrand}>ĐẮK LẮK TOURISM</Text>
+            <Image
+              source={{
+                uri: `${siteUrl}/wp-content/uploads/2025/06/thequocte.gif`,
+              }}
+              style={styles.footerPaymentLogos}
+              resizeMode="contain"
+              accessible
+              accessibilityLabel="Các phương thức thanh toán được chấp nhận"
+            />
+            <Text style={styles.footerBrand}>DAKLAK TOURISM</Text>
             <Text style={styles.footerText}>
-              Nội dung và hình ảnh từ website chính thức.
+              33E Lương Thế Vĩnh, phường Buôn Ma Thuột, tỉnh Đắk Lắk
+            </Text>
+            <Text style={styles.footerText}>
+              ĐT: 08 1900 6081 – Fax: 08 1900 6081.
+            </Text>
+            <Text style={[styles.footerText, styles.footerLegal]}>
+              Số đăng ký kinh doanh: 6001687474 do Sở tài chính tỉnh Đắk Lắk
+              cấp/thay đổi lần thứ 2, ngày 16/09/2026
+            </Text>
+            <Text style={styles.footerText}>
+              Giấy phép kinh doanh Dịch vụ Lữ hành Quốc tế: Đang cập nhật…
+            </Text>
+            <Text style={[styles.footerText, styles.footerCopyright]}>
+              ® Ghi rõ nguồn “
+              <Text style={styles.footerSource}>DAKLAKTOURISM.COM</Text>
+              ” khi sử dụng lại thông tin từ website này.
             </Text>
           </View>
         </ScrollView>
@@ -3310,19 +3334,40 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   footer: {
-    marginTop: 34,
+    marginTop: 36,
+    paddingTop: 20,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#e9e5d9',
+  },
+  footerPaymentLogos: {
+    width: '100%',
+    height: 40,
+    marginBottom: 14,
   },
   footerBrand: {
-    color: '#63776a',
-    fontSize: 10,
+    color: '#27342c',
+    fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 1.4,
+    letterSpacing: 0.5,
   },
   footerText: {
-    marginTop: 4,
-    color: '#98a19b',
-    fontSize: 10,
+    marginTop: 8,
+    color: '#4f5b53',
+    fontSize: 11,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  footerLegal: {
+    marginTop: 10,
+  },
+  footerCopyright: {
+    marginTop: 10,
+    marginBottom: 12,
+  },
+  footerSource: {
+    fontWeight: '800',
   },
   bottomNavigation: {
     minHeight: 74,
