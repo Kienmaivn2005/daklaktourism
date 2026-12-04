@@ -104,6 +104,38 @@ const bookingPaths: Record<BookingKind, string> = {
   tour: '/tours/',
 };
 
+const travelerServiceLinks: Array<{
+  title: string;
+  description: string;
+  icon: MaterialIconName;
+  href: string;
+}> = [
+  {
+    title: 'Khách sạn',
+    description: 'Tìm phòng và đặt chỗ',
+    icon: 'bed-outline',
+    href: `${siteUrl}/luu-tru/khach-san/`,
+  },
+  {
+    title: 'Homestay',
+    description: 'Khám phá nơi lưu trú',
+    icon: 'home-city-outline',
+    href: `${siteUrl}/luu-tru/homestay/`,
+  },
+  {
+    title: 'Thuê xe',
+    description: 'Ô tô và xe máy',
+    icon: 'car-outline',
+    href: `${siteUrl}/dich-vu/cho-thue-o-to-xe-may/`,
+  },
+  {
+    title: 'Đưa đón',
+    description: 'Đặt xe đưa đón',
+    icon: 'car-arrow-right',
+    href: `${siteUrl}/dich-vu/dua-don-du-khach/`,
+  },
+];
+
 function facetKey(facet: CatalogFacet): string {
   return `${facet.taxonomy}:${facet.slug}`;
 }
@@ -561,6 +593,7 @@ export default function App() {
           }))}
           onSearch={(url) => void openWebsite(url)}
         />
+        <TravelerServiceLinks onOpen={(url) => void openWebsite(url)} />
       </View>
 
       <View style={styles.trustRow}>
@@ -1070,6 +1103,40 @@ function SearchInput({
           <MaterialCommunityIcons name="close" size={18} color="#758178" />
         </Pressable>
       )}
+    </View>
+  );
+}
+
+function TravelerServiceLinks({ onOpen }: { onOpen: (url: string) => void }) {
+  return (
+    <View style={styles.bookingServiceShortcuts}>
+      <Text style={styles.bookingServiceEyebrow}>ĐẶT THÊM DỊCH VỤ</Text>
+      <View style={styles.bookingServiceGrid}>
+        {travelerServiceLinks.map((service) => (
+          <Pressable
+            key={service.title}
+            accessibilityRole="link"
+            accessibilityLabel={`${service.title}: ${service.description}`}
+            onPress={() => onOpen(service.href)}
+            style={({ pressed }) => [
+              styles.bookingServiceLink,
+              pressed && styles.pressed,
+            ]}
+          >
+            <MaterialCommunityIcons name={service.icon} size={20} color="#477253" />
+            <View style={styles.bookingServiceLinkText}>
+              <Text style={styles.bookingServiceLinkTitle}>{service.title}</Text>
+              <Text style={styles.bookingServiceLinkDescription}>
+                {service.description}
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={18} color="#879188" />
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.bookingServiceNote}>
+        Vé xe và vé máy bay sẽ mở khi website có trang đặt vé Traveler tương ứng.
+      </Text>
     </View>
   );
 }
@@ -2147,6 +2214,58 @@ const styles = StyleSheet.create({
     zIndex: 1,
     marginTop: 14,
     paddingHorizontal: 10,
+  },
+  bookingServiceShortcuts: {
+    marginTop: 12,
+    paddingHorizontal: 4,
+  },
+  bookingServiceEyebrow: {
+    color: '#ad573d',
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  bookingServiceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  bookingServiceLink: {
+    width: '48%',
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#e5e9df',
+    borderRadius: 14,
+    backgroundColor: '#fffefa',
+  },
+  bookingServiceLinkText: {
+    flex: 1,
+  },
+  bookingServiceLinkTitle: {
+    color: '#26392d',
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bookingServiceLinkDescription: {
+    marginTop: 1,
+    color: '#788078',
+    fontFamily: 'Manrope_500Medium',
+    fontSize: 9,
+  },
+  bookingServiceNote: {
+    marginTop: 7,
+    color: '#747c73',
+    fontFamily: 'Manrope_400Regular',
+    fontSize: 10,
+    lineHeight: 15,
   },
   bookingCard: {
     paddingHorizontal: 17,

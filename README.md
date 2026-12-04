@@ -2,9 +2,9 @@
 
 Ứng dụng Expo dọc, thiết kế dành riêng cho điện thoại iOS và Android. App hiển
 thị điểm đến, khách sạn, tour, hoạt động, dịch vụ và bài viết; có tìm kiếm, lọc,
-sắp xếp, yêu thích và luồng đặt tour qua website chính thức. Bản web trên Vercel
-là bản xem trước điện thoại; màn hình rộng hơn 720 px sẽ được nhắc mở bằng điện
-thoại.
+sắp xếp, yêu thích và luồng đặt tour, khách sạn, homestay, thuê xe/đưa đón qua
+website chính thức. Bản web trên Vercel là bản xem trước điện thoại; màn hình
+rộng hơn 720 px sẽ được nhắc mở bằng điện thoại.
 
 ## Xem trước giao diện điện thoại
 
@@ -36,6 +36,14 @@ liệu dự phòng, nên thay đổi trên web chưa thể phản ánh trong app
 
 Chỉ nội dung ở trạng thái **Đã xuất bản** được đồng bộ. App lấy ảnh đại diện
 hoặc ảnh đầu tiên trong nội dung nếu chưa có ảnh đại diện.
+
+## Đặt dịch vụ qua Traveler
+
+App mở các trang đặt chỗ Traveler đang có trên WordPress: khách sạn, homestay,
+thuê ô tô/xe máy và đưa đón. Khách tiếp tục chọn dịch vụ, ngày và hoàn tất đặt
+chỗ trên website; app không giả lập booking hay thanh toán qua một REST API riêng.
+Vé xe và vé máy bay sẽ được nối sau khi các trang đặt vé tương ứng được bật và
+có URL trên website.
 
 ## Chạy thử trên iPhone
 
