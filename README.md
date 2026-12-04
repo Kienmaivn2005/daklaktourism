@@ -20,18 +20,22 @@ tải dữ liệu, ảnh và mở trang đặt tour chính thức.
 
 ## Đồng bộ nội dung WordPress
 
-Ứng dụng tải nội dung khi mở app và tự làm mới mỗi 5 phút; trong các trang danh
-mục có nút **Đồng bộ** để cập nhật ngay. Bài viết WordPress được lấy từ REST API
-công khai `/wp-json/wp/v2/posts`; vì vậy không cần cài plugin riêng chỉ để đồng
-bộ bài viết. Bài phải ở trạng thái **Đã xuất bản**. App lấy ảnh đại diện, hoặc
-ảnh đầu tiên trong nội dung nếu chưa có ảnh đại diện.
+Ứng dụng tải nội dung khi mở và tự làm mới mỗi 5 phút khi app đang mở; không
+hiển thị thẻ trạng thái hay nút đồng bộ. Khi API catalog hoạt động, app thay
+toàn bộ danh sách bằng dữ liệu mới từ WordPress, nên nội dung đã xóa cũng biến
+mất ở lần đồng bộ kế tiếp.
 
-Plugin **Dak Lak Tourism Mobile Catalog API** vẫn cung cấp tour, khách sạn,
-điểm đến và dịch vụ dạng custom post type. Nếu plugin chưa hoạt động, app vẫn
-lấy bài viết trực tiếp; các danh mục còn lại sẽ dùng dữ liệu dự phòng cho tới
-khi plugin hoạt động. Nếu catalog chưa trả bài viết, app cũng tự lấy bài từ REST
-API mặc định của WordPress. API bài viết phải cho phép truy cập công khai từ
-ứng dụng.
+Bài viết được lấy từ REST API công khai `/wp-json/wp/v2/posts`. Tour, khách sạn,
+điểm đến và dịch vụ dạng custom post type cần cài và kích hoạt plugin
+**Dak Lak Tourism Mobile Catalog API**. Mã plugin nằm tại
+`wordpress-plugin/daklak-tourism-mobile-api.php`. Plugin cung cấp endpoint
+`/wp-json/daklak-tourism/v1/catalog`; endpoint phải trả JSON có `items` và
+`locations`. Có thể mở URL này trên trình duyệt để kiểm tra. Nếu endpoint trả
+404, plugin chưa hoạt động trên website và các danh mục đó sẽ tiếp tục dùng dữ
+liệu dự phòng, nên thay đổi trên web chưa thể phản ánh trong app.
+
+Chỉ nội dung ở trạng thái **Đã xuất bản** được đồng bộ. App lấy ảnh đại diện
+hoặc ảnh đầu tiên trong nội dung nếu chưa có ảnh đại diện.
 
 ## Chạy thử trên iPhone
 

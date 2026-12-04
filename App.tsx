@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
+import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
+import { useFonts } from 'expo-font';
 import {
   Alert,
   ActivityIndicator,
@@ -199,6 +205,13 @@ function buildBookingUrl(input: {
 }
 
 export default function App() {
+  useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    PlayfairDisplay_700Bold,
+  });
   const { width } = useWindowDimensions();
   const isWide = width >= 960;
   const isCompactHeader = width < 400;
@@ -220,6 +233,7 @@ export default function App() {
   const [maxPrice, setMaxPrice] = useState('');
   const [minStars, setMinStars] = useState(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const lastSyncErrorRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (width > 720) {
@@ -235,17 +249,41 @@ export default function App() {
       loading = true;
       try {
         const catalog = await fetchLiveCatalog();
+        const syncError = [
+          catalog.catalogSyncError,
+          catalog.articleSyncError,
+        ]
+          .filter((error): error is string => error !== null)
+          .join('; ') || null;
+        if (active && syncError !== lastSyncErrorRef.current) {
+          if (syncError) {
+            console.error('Không thể đồng bộ đầy đủ catalog WordPress.', syncError);
+          }
+          lastSyncErrorRef.current = syncError;
+        }
+
         if (active) {
-          setItems(
-            catalog.catalogSyncError
-              ? [
-                  ...fallbackCatalog,
-                  ...catalog.items.filter((item) => item.category === 'article'),
-                ]
-              : catalog.items,
-          );
-          setLocations(catalog.locations);
-          setIsLive(!catalog.catalogSyncError);
+          const articles = catalog.items.filter((item) => item.category === 'article');
+          setItems((currentItems) => {
+            const currentArticles = currentItems.filter((item) => item.category === 'article');
+            const latestArticles = catalog.articleSyncError ? currentArticles : articles;
+
+            if (catalog.catalogSyncError) {
+              return [
+                ...currentItems.filter((item) => item.category !== 'article'),
+                ...latestArticles,
+              ];
+            }
+
+            return [
+              ...catalog.items.filter((item) => item.category !== 'article'),
+              ...latestArticles,
+            ];
+          });
+          if (!catalog.catalogSyncError) {
+            setLocations(catalog.locations);
+            setIsLive(true);
+          }
         }
       } catch (error) {
         if (active) {
@@ -1083,11 +1121,20 @@ function BookingSearch({
           <Text style={styles.bookingEyebrow}>BẮT ĐẦU HÀNH TRÌNH</Text>
           <Text style={styles.bookingTitle}>Tìm tour phù hợp</Text>
         </View>
-        <Text style={styles.bookingHint}>Đặt chỗ chính thức</Text>
+        <View style={styles.bookingHintBadge}>
+          <MaterialCommunityIcons name="shield-check-outline" size={14} color="#477253" />
+          <Text style={styles.bookingHint}>Đặt chỗ chính thức</Text>
+        </View>
       </View>
 
       <View style={styles.bookingFields}>
-        <View style={[styles.bookingField, styles.locationField]}>
+        <View
+          style={[
+            styles.bookingField,
+            styles.locationField,
+            locationFocused && styles.bookingFieldFocused,
+          ]}
+        >
           <Text style={styles.fieldLabel}>BẠN MUỐN ĐI ĐÂU?</Text>
           <TextInput
             accessibilityLabel="Bạn muốn đi đâu?"
@@ -2025,6 +2072,7 @@ const styles = StyleSheet.create({
   },
   heroEyebrow: {
     color: '#f0d7a1',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.5,
@@ -2032,25 +2080,27 @@ const styles = StyleSheet.create({
   heroTitle: {
     marginTop: 12,
     color: '#ffffff',
-    fontSize: 40,
-    fontWeight: '900',
-    letterSpacing: -1.5,
-    lineHeight: 44,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 42,
+    fontWeight: '700',
+    letterSpacing: -0.8,
+    lineHeight: 48,
   },
   heroTitleWide: {
-    fontSize: 52,
-    lineHeight: 58,
+    fontSize: 56,
+    lineHeight: 62,
   },
   heroTitleCompact: {
-    fontSize: 36,
-    lineHeight: 40,
+    fontSize: 38,
+    lineHeight: 44,
   },
   heroSubtitle: {
     maxWidth: 300,
     marginTop: 9,
     color: '#f7f2e7',
+    fontFamily: 'Manrope_400Regular',
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: 22,
   },
   heroButton: {
     minHeight: 49,
@@ -2065,6 +2115,7 @@ const styles = StyleSheet.create({
   },
   heroButtonText: {
     color: '#ffffff',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -2098,18 +2149,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   bookingCard: {
-    paddingHorizontal: 16,
-    paddingTop: 17,
-    paddingBottom: 15,
+    paddingHorizontal: 17,
+    paddingTop: 18,
+    paddingBottom: 17,
     borderWidth: 1,
-    borderColor: '#ebe8dc',
-    borderRadius: 22,
+    borderColor: '#e5e9df',
+    borderRadius: 24,
     backgroundColor: '#fffefa',
     shadowColor: '#302a1d',
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.11,
+    shadowRadius: 20,
+    elevation: 5,
   },
   bookingTop: {
     flexDirection: 'row',
@@ -2119,36 +2170,54 @@ const styles = StyleSheet.create({
   },
   bookingEyebrow: {
     color: '#b04d37',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 1.4,
+    letterSpacing: 1.2,
   },
   bookingTitle: {
-    marginTop: 3,
+    marginTop: 4,
     color: '#1e3025',
-    fontSize: 20,
-    fontWeight: '900',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  bookingHintBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 16,
+    backgroundColor: '#eef4ed',
   },
   bookingHint: {
-    color: '#8a8b7f',
-    fontSize: 11,
+    color: '#456b50',
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 10,
+    fontWeight: '700',
   },
   bookingFields: {
-    marginTop: 14,
+    marginTop: 16,
     flexDirection: 'column',
-    gap: 8,
+    gap: 9,
   },
   bookingField: {
     flex: 1,
     minWidth: 0,
-    minHeight: 63,
+    minHeight: 68,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 10,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#e9e5d9',
-    borderRadius: 14,
-    backgroundColor: '#fffefa',
+    borderColor: '#e3e8df',
+    borderRadius: 16,
+    backgroundColor: '#fcfdf9',
+  },
+  bookingFieldFocused: {
+    borderColor: '#6d9777',
+    backgroundColor: '#ffffff',
   },
   bookingDateField: {
     flexDirection: 'column',
@@ -2164,11 +2233,13 @@ const styles = StyleSheet.create({
   },
   bookingDateValue: {
     color: '#25372b',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 16,
     fontWeight: '700',
   },
   bookingDatePlaceholder: {
     color: '#8c9792',
+    fontFamily: 'Manrope_500Medium',
     fontSize: 16,
     fontWeight: '500',
   },
@@ -2182,18 +2253,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldLabel: {
-    color: '#85897f',
-    fontSize: 9,
+    color: '#737f75',
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.65,
   },
   bookingInput: {
     minWidth: 0,
     padding: 0,
     marginTop: 5,
     color: '#25372b',
+    fontFamily: 'Manrope_500Medium',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   suggestions: {
     marginTop: -2,
@@ -2217,18 +2290,19 @@ const styles = StyleSheet.create({
   },
   suggestionText: {
     color: '#26372c',
-    fontSize: 13,
+    fontFamily: 'Manrope_500Medium',
+    fontSize: 14,
   },
   guestCounter: {
     flex: 1,
     minWidth: 0,
-    minHeight: 63,
+    minHeight: 68,
     paddingHorizontal: 10,
     paddingVertical: 9,
     borderWidth: 1,
-    borderColor: '#e9e5d9',
-    borderRadius: 14,
-    backgroundColor: '#fffefa',
+    borderColor: '#e3e8df',
+    borderRadius: 16,
+    backgroundColor: '#fcfdf9',
   },
   counterControls: {
     marginTop: 4,
@@ -2237,8 +2311,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   counterButton: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,
@@ -2246,8 +2320,9 @@ const styles = StyleSheet.create({
   },
   counterValue: {
     color: '#26372c',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   bookingFacetBlock: {
     marginTop: 14,
@@ -2270,25 +2345,33 @@ const styles = StyleSheet.create({
   },
   facetChipText: {
     color: '#59685e',
+    fontFamily: 'Manrope_600SemiBold',
     fontSize: 11,
     fontWeight: '600',
   },
   facetChipTextActive: {
     color: '#a63f35',
+    fontFamily: 'Manrope_700Bold',
     fontWeight: '800',
   },
   bookingSubmit: {
-    minHeight: 50,
+    minHeight: 52,
     marginTop: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    borderRadius: 14,
-    backgroundColor: '#c8473a',
+    borderRadius: 16,
+    backgroundColor: '#315e49',
+    shadowColor: '#234430',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 3,
   },
   bookingSubmitText: {
     color: '#ffffff',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -2314,8 +2397,9 @@ const styles = StyleSheet.create({
   },
   trustText: {
     color: '#6f776e',
-    fontSize: 9,
-    fontWeight: '700',
+    fontFamily: 'Manrope_600SemiBold',
+    fontSize: 10,
+    fontWeight: '600',
   },
   discoverBlock: {
     marginTop: 27,
@@ -2331,8 +2415,9 @@ const styles = StyleSheet.create({
     marginTop: 3,
     paddingHorizontal: 5,
     color: '#203128',
-    fontSize: 21,
-    fontWeight: '900',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 23,
+    fontWeight: '700',
   },
   categoryChips: {
     paddingHorizontal: 4,
@@ -2385,21 +2470,25 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: '#203128',
-    fontSize: 21,
-    fontWeight: '900',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 23,
+    fontWeight: '700',
     letterSpacing: -0.3,
+    lineHeight: 30,
   },
   sectionSubtitle: {
     marginTop: 3,
     color: '#7c8177',
-    fontSize: 11,
-    lineHeight: 17,
+    fontFamily: 'Manrope_400Regular',
+    fontSize: 12,
+    lineHeight: 19,
   },
   sectionAction: {
     paddingBottom: 2,
     color: '#ad5038',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   horizontalCards: {
     paddingHorizontal: 2,
@@ -2492,13 +2581,15 @@ const styles = StyleSheet.create({
   cardTitle: {
     minHeight: 40,
     color: '#24352a',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 14,
-    fontWeight: '900',
-    lineHeight: 20,
+    fontWeight: '700',
+    lineHeight: 21,
   },
   cardExcerpt: {
     marginTop: 6,
     color: '#737c73',
+    fontFamily: 'Manrope_400Regular',
     fontSize: 11,
     lineHeight: 16,
   },
@@ -2632,6 +2723,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: 8,
     color: '#24352a',
+    fontFamily: 'Manrope_500Medium',
     fontSize: 16,
   },
   clearSearch: {
@@ -2890,12 +2982,14 @@ const styles = StyleSheet.create({
   },
   filterTitle: {
     color: '#203128',
-    fontSize: 20,
-    fontWeight: '900',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 22,
+    fontWeight: '700',
   },
   filterSubtitle: {
     marginTop: 3,
     color: '#849087',
+    fontFamily: 'Manrope_400Regular',
     fontSize: 11,
   },
   filterScroll: {
@@ -2911,8 +3005,9 @@ const styles = StyleSheet.create({
   filterGroupTitle: {
     marginBottom: 10,
     color: '#2b3f32',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   filterChoices: {
     flexDirection: 'row',
@@ -2953,7 +3048,8 @@ const styles = StyleSheet.create({
     borderColor: '#e1e8e0',
     borderRadius: 10,
     color: '#23352a',
-    fontSize: 12,
+    fontFamily: 'Manrope_500Medium',
+    fontSize: 14,
   },
   priceDash: {
     color: '#87928a',
@@ -3050,9 +3146,10 @@ const styles = StyleSheet.create({
   detailTitle: {
     marginTop: 6,
     color: '#203128',
-    fontSize: 23,
-    fontWeight: '900',
-    lineHeight: 30,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 25,
+    fontWeight: '700',
+    lineHeight: 32,
   },
   detailPrice: {
     marginTop: 8,
