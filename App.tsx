@@ -206,12 +206,7 @@ export default function App() {
   const [items, setItems] = useState<CatalogItem[]>(fallbackCatalog);
   const [locations, setLocations] = useState<SiteLocation[]>([]);
   const [isLive, setIsLive] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [initialSyncComplete, setInitialSyncComplete] = useState(false);
-  const [syncError, setSyncError] = useState('');
-  const [articleSyncError, setArticleSyncError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const [screen, setScreen] = useState<Screen>('home');
   const [category, setCategory] = useState<CatalogCategory>('hotel');
@@ -238,7 +233,6 @@ export default function App() {
     const syncCatalog = async () => {
       if (loading) return;
       loading = true;
-      setSyncing(true);
       try {
         const catalog = await fetchLiveCatalog();
         if (active) {
@@ -252,18 +246,14 @@ export default function App() {
           );
           setLocations(catalog.locations);
           setIsLive(!catalog.catalogSyncError);
-          setSyncError(catalog.catalogSyncError ?? '');
-          setArticleSyncError(catalog.articleSyncError ?? '');
-          setLastUpdated(catalog.updatedAt ?? new Date().toISOString());
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          setSyncError('Không thể tải dữ liệu live. Kiểm tra API WordPress và kết nối mạng.');
+          console.error('Không thể tải dữ liệu live từ WordPress.', error);
         }
       } finally {
         loading = false;
         if (active) {
-          setSyncing(false);
           setInitialSyncComplete(true);
         }
       }
@@ -275,7 +265,7 @@ export default function App() {
       active = false;
       clearInterval(interval);
     };
-  }, [refreshKey, width]);
+  }, [width]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -398,17 +388,6 @@ export default function App() {
     }
   };
 
-  const syncBanner = (
-    <SyncBanner
-      isLive={isLive}
-      hasLiveArticles={items.some((item) => item.category === 'article')}
-      syncing={syncing}
-      lastUpdated={lastUpdated}
-      error={syncError}
-      onRefresh={() => setRefreshKey((current) => current + 1)}
-    />
-  );
-
   const renderCards = (
     list: CatalogItem[],
     compact = false,
@@ -430,9 +409,7 @@ export default function App() {
           message={
             emptyMessage ??
             (screen === 'browse' && category === 'article'
-              ? articleSyncError
-                ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
-                : 'Chưa có bài viết công khai trên WordPress.'
+              ? 'Chưa có bài viết công khai trên WordPress.'
               : isLive
                 ? 'Thử đổi từ khóa hoặc bỏ bớt bộ lọc để xem thêm kết quả.'
                 : 'Danh sách sẽ được đồng bộ từ website sau khi bật API WordPress.')
@@ -487,9 +464,6 @@ export default function App() {
   const articleItems = items
     .filter((item) => item.category === 'article')
     .slice(0, 8);
-  const articleEmptyMessage = articleSyncError
-    ? `Không thể tải bài viết từ WordPress: ${articleSyncError}`
-    : 'Chưa có bài viết công khai trên WordPress.';
 
   const renderHome = () => (
     <>
@@ -641,7 +615,7 @@ export default function App() {
       {renderCards(items.filter((item) => item.category === 'hotel').slice(0, 8), true)}
 
       {serviceItems.length > 0 &&
-        (isLive || articleItems.length > 0 || articleSyncError) && (
+        (isLive || articleItems.length > 0) && (
           <>
             <SectionHeading
               title="Cẩm nang & bài viết"
@@ -649,7 +623,7 @@ export default function App() {
               action="Tất cả bài viết"
               onAction={() => openCategory('article')}
             />
-            {renderCards(articleItems, true, articleEmptyMessage)}
+            {renderCards(articleItems, true)}
           </>
         )}
     </>
@@ -758,7 +732,6 @@ export default function App() {
           </Text>
         </View>
 
-        {screen !== 'saved' && syncBanner}
         {renderCards(filteredItems)}
       </>
     );
@@ -1467,59 +1440,6 @@ function GuestCounter({
   );
 }
 
-function SyncBanner({
-  isLive,
-  hasLiveArticles,
-  syncing,
-  lastUpdated,
-  error,
-  onRefresh,
-}: {
-  isLive: boolean;
-  hasLiveArticles: boolean;
-  syncing: boolean;
-  lastUpdated: string | null;
-  error: string;
-  onRefresh: () => void;
-}) {
-  return (
-    <View style={[styles.syncBanner, isLive ? styles.syncBannerLive : styles.syncBannerFallback]}>
-      <View style={styles.syncIndicator} />
-      <View style={styles.syncCopy}>
-        <Text style={styles.syncTitle}>
-          {isLive
-            ? 'Đang kết nối nội dung website'
-            : hasLiveArticles
-              ? 'Bài viết đã đồng bộ từ WordPress'
-              : 'Dữ liệu live chưa được bật'}
-        </Text>
-        <Text style={styles.syncDescription}>
-          {error
-            ? `${error}${hasLiveArticles ? ' Bài viết vẫn được lấy trực tiếp từ WordPress.' : ' Cần kích hoạt plugin Catalog để đồng bộ tour, điểm đến và dịch vụ.'}`
-            : isLive
-              ? `Tự kiểm tra cập nhật mỗi 5 phút${lastUpdated ? ` · ${formatUpdatedAt(lastUpdated)}` : ''}`
-              : hasLiveArticles
-                ? 'Tour và dịch vụ đang dùng dữ liệu dự phòng; bài viết được cập nhật tự động.'
-                : 'Đang hiển thị danh sách dự phòng. Cần plugin WordPress để đồng bộ tour, điểm đến và dịch vụ.'}
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Đồng bộ nội dung"
-        onPress={onRefresh}
-        disabled={syncing}
-        style={styles.syncAction}
-      >
-        {syncing ? (
-          <ActivityIndicator size="small" color="#315e49" />
-        ) : (
-          <Text style={styles.syncActionText}>Đồng bộ</Text>
-        )}
-      </Pressable>
-    </View>
-  );
-}
-
 function CategoryChip({
   icon,
   title,
@@ -1966,17 +1886,6 @@ function formatPublishedAt(value: string): string | null {
   }).format(date);
 }
 
-function formatUpdatedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'vừa cập nhật';
-  return `cập nhật ${new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)}`;
-}
-
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -2080,7 +1989,7 @@ const styles = StyleSheet.create({
   },
   scrollContentMobile: {
     paddingHorizontal: 16,
-    paddingBottom: 112,
+    paddingBottom: 24,
   },
   hero: {
     width: '100%',
@@ -2381,60 +2290,6 @@ const styles = StyleSheet.create({
   bookingSubmitText: {
     color: '#ffffff',
     fontSize: 14,
-    fontWeight: '800',
-  },
-  syncBanner: {
-    marginTop: 14,
-    marginHorizontal: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 12,
-  },
-  syncBannerLive: {
-    borderColor: '#d4e4d7',
-    backgroundColor: '#edf6ee',
-  },
-  syncBannerFallback: {
-    borderColor: '#f0d8c6',
-    backgroundColor: '#fff8ef',
-  },
-  syncIndicator: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: '#43885a',
-  },
-  syncCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  syncTitle: {
-    color: '#2c4834',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  syncDescription: {
-    marginTop: 2,
-    color: '#728077',
-    fontSize: 10,
-    lineHeight: 15,
-  },
-  syncAction: {
-    minWidth: 58,
-    minHeight: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 9,
-    borderRadius: 9,
-    backgroundColor: 'rgba(48, 101, 62, 0.1)',
-  },
-  syncActionText: {
-    color: '#315e49',
-    fontSize: 10,
     fontWeight: '800',
   },
   trustRow: {
@@ -3353,8 +3208,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   footer: {
-    marginTop: 36,
-    paddingTop: 20,
+    marginTop: 16,
+    paddingTop: 10,
     paddingHorizontal: 8,
     alignItems: 'center',
     borderTopWidth: 1,
@@ -3362,8 +3217,8 @@ const styles = StyleSheet.create({
   },
   footerPaymentLogos: {
     width: '100%',
-    height: 40,
-    marginBottom: 14,
+    height: 30,
+    marginBottom: 6,
   },
   footerBrand: {
     color: '#27342c',
@@ -3372,18 +3227,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   footerText: {
-    marginTop: 8,
+    marginTop: 4,
     color: '#4f5b53',
     fontSize: 11,
-    lineHeight: 18,
+    lineHeight: 16,
     textAlign: 'center',
   },
   footerLegal: {
-    marginTop: 10,
+    marginTop: 6,
   },
   footerCopyright: {
-    marginTop: 10,
-    marginBottom: 12,
+    marginTop: 6,
+    marginBottom: 0,
   },
   footerSource: {
     fontWeight: '800',
