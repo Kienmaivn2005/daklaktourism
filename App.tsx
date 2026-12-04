@@ -602,7 +602,7 @@ export default function App() {
             action="Tất cả bài viết"
             onAction={() => openCategory('article')}
           />
-          {renderCards(articleItems, true, articleEmptyMessage)}
+          {renderCards(articleItems, true)}
         </>
       )}
 
