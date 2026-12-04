@@ -860,7 +860,7 @@ export default function App() {
             />
             <Text style={styles.footerBrand}>DAKLAK TOURISM</Text>
             <Text style={styles.footerText}>
-              33E Lương Thế Vĩnh, phường Buôn Ma Thuột, tỉnh Đắk Lắk
+              03 Lê Duẩn, phường Buôn Ma Thuột, tỉnh Đắk Lắk
             </Text>
             <Text style={styles.footerText}>
               ĐT: 08 1900 6081 – Fax: 08 1900 6081.
