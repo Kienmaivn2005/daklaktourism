@@ -41,7 +41,9 @@ import { fetchLiveCatalog } from './catalog-api';
 import {
   askDakLakAI,
   buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
   getDestinationSmartInsight,
+  haversineKm,
   type AIChatMessage,
   type AIMapPlace,
   type UserCoords,
@@ -680,11 +682,13 @@ export default function App() {
   useEffect(() => {
     if (
       gpsStatus === 'idle' &&
-      (selectedItem?.category === 'destination' || screen === 'map')
+      (selectedItem?.category === 'destination' ||
+        screen === 'map' ||
+        (screen === 'browse' && category === 'destination'))
     ) {
       requestUserLocation();
     }
-  }, [selectedItem, screen, gpsStatus]);
+  }, [selectedItem, screen, category, gpsStatus]);
 
   const sendAiMessage = async (textOverride?: string) => {
     const text = (textOverride ?? aiInput).trim();
@@ -1075,6 +1079,83 @@ export default function App() {
             {sortLabel(sortOrder)}
           </Text>
         </View>
+
+        {screen === 'browse' && category === 'destination' && (() => {
+          const destsWithCoords = filteredItems.filter((it) => it.coordinates);
+          const nearest =
+            userCoords && destsWithCoords.length > 0
+              ? [...destsWithCoords].sort(
+                  (a, b) =>
+                    haversineKm(
+                      userCoords.latitude,
+                      userCoords.longitude,
+                      a.coordinates![1],
+                      a.coordinates![0],
+                    ) -
+                    haversineKm(
+                      userCoords.latitude,
+                      userCoords.longitude,
+                      b.coordinates![1],
+                      b.coordinates![0],
+                    ),
+                )[0]
+              : destsWithCoords[0];
+          const nearestInsight = nearest
+            ? getDestinationSmartInsight(nearest.id, nearest.coordinates, userCoords)
+            : null;
+
+          return (
+            <View style={styles.destInlineBanner}>
+              <View style={styles.destInlineTop}>
+                <View style={styles.destInlineBadge}>
+                  <MaterialCommunityIcons name="creation" size={14} color="#082c3a" />
+                  <Text style={styles.destInlineBadgeText}>TRỢ LÝ AI DẪN ĐƯỜNG TRỰC TIẾP</Text>
+                </View>
+                {gpsStatus === 'locating' ? (
+                  <Text style={styles.destInlineStatus}>Đang định vị GPS...</Text>
+                ) : userCoords ? (
+                  <Text style={styles.destInlineStatus}>GPS đã sẵn sàng</Text>
+                ) : (
+                  <Pressable onPress={() => requestUserLocation()}>
+                    <Text style={styles.destInlineGpsBtn}>Bật GPS của tôi →</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              {nearest && (
+                <Text style={styles.destInlineSummary}>
+                  {nearestInsight?.distanceText
+                    ? `Gần bạn nhất: ${nearest.title} (${nearestInsight.distanceText} · ~${nearestInsight.etaText})`
+                    : `Chọn bất kỳ điểm đến bên dưới để xem bản đồ dẫn đường trực tiếp và tư vấn AI.`}
+                </Text>
+              )}
+
+              <View style={styles.destInlineActions}>
+                {nearest && (
+                  <Pressable
+                    onPress={() => setSelectedItem(nearest)}
+                    style={({ pressed }) => [styles.destInlinePrimaryBtn, pressed && styles.pressed]}
+                  >
+                    <MaterialCommunityIcons name="map-marker-path" size={15} color="#ffffff" />
+                    <Text style={styles.destInlinePrimaryText}>
+                      {userCoords ? `Xem đường tới ${nearest.title}` : 'Mở bản đồ trực tiếp'}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => {
+                    setAiOpen(true);
+                    void sendAiMessage('Gợi ý lộ trình đi qua các điểm đến Đắk Lắk tối ưu nhất');
+                  }}
+                  style={({ pressed }) => [styles.destInlineAiBtn, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="creation" size={15} color="#082c3a" />
+                  <Text style={styles.destInlineAiText}>Hỏi AI lộ trình</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })()}
 
         {renderCards(filteredItems)}
       </>
@@ -1785,6 +1866,24 @@ export default function App() {
                             </Pressable>
                           )}
                         </View>
+
+                        {Platform.OS === 'web' && coords && (
+                          <View style={styles.destMapFrameWrap}>
+                            <iframe
+                              title={`Bản đồ dẫn đường tới ${selectedItem.title}`}
+                              src={buildGoogleMapsEmbedUrl(coords[1], coords[0], userCoords)}
+                              loading="lazy"
+                              referrerPolicy="no-referrer-when-downgrade"
+                              style={{
+                                width: '100%',
+                                height: 220,
+                                border: 0,
+                                display: 'block',
+                                borderRadius: 12,
+                              }}
+                            />
+                          </View>
+                        )}
 
                         <View style={styles.destAiBox}>
                           <View style={styles.destAiHeader}>
@@ -5209,6 +5308,89 @@ const styles = StyleSheet.create({
     backgroundColor: '#82dcca',
   },
   destAskAiText: {
+    color: '#082c3a',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  destMapFrameWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#cde4dc',
+    backgroundColor: '#e8f1ee',
+  },
+  destInlineBanner: {
+    marginBottom: 14,
+    padding: 13,
+    borderRadius: 14,
+    backgroundColor: '#eef8f5',
+    borderWidth: 1,
+    borderColor: '#c3e4da',
+    gap: 8,
+  },
+  destInlineTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  destInlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  destInlineBadgeText: {
+    color: '#082c3a',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  destInlineStatus: {
+    color: '#176f68',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  destInlineGpsBtn: {
+    color: '#087e78',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  destInlineSummary: {
+    color: '#254a54',
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  destInlineActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  destInlinePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: '#087e78',
+  },
+  destInlinePrimaryText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  destInlineAiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: '#82dcca',
+  },
+  destInlineAiText: {
     color: '#082c3a',
     fontSize: 12,
     fontWeight: '800',

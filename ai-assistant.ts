@@ -573,6 +573,17 @@ export function buildGoogleMapsDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+export function buildGoogleMapsEmbedUrl(
+  destLat: number,
+  destLng: number,
+  userCoords?: UserCoords | null,
+): string {
+  if (userCoords) {
+    return `https://maps.google.com/maps?saddr=${userCoords.latitude},${userCoords.longitude}&daddr=${destLat},${destLng}&output=embed`;
+  }
+  return `https://maps.google.com/maps?q=${destLat},${destLng}&z=15&output=embed`;
+}
+
 export type DestinationInsight = {
   bestTime: string;
   ticketInfo: string;
