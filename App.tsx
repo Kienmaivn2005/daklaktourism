@@ -38,6 +38,11 @@ import {
   type SiteLocation,
 } from './catalog';
 import { fetchLiveCatalog } from './catalog-api';
+import {
+  askDakLakAI,
+  type AIChatMessage,
+  type AIMapPlace,
+} from './ai-assistant';
 
 type Screen = 'home' | 'browse' | 'map' | 'search' | 'saved';
 type BookingKind = 'tour';
@@ -50,6 +55,7 @@ type MapPlace = {
   category: 'Thiên nhiên' | 'Văn hóa';
   area: string;
   description: string;
+  address: string;
   coordinates: [number, number];
   image?: string;
 };
@@ -64,7 +70,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Buôn Ma Thuột',
     description:
       'Không gian sinh hoạt cộng đồng ở trung tâm Buôn Ma Thuột, thuận tiện để bắt đầu hành trình khám phá thành phố.',
-    coordinates: [108.0382, 12.6667],
+    address: 'Đường Trường Chinh, P. Thắng Lợi, TP. Buôn Ma Thuột, Đắk Lắk',
+    coordinates: [108.0476, 12.6829],
   },
   {
     id: 'draynur',
@@ -73,7 +80,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Krông Ana',
     description:
       'Thắng cảnh thác nước nổi bật trên dòng Sêrêpốk, với không gian thiên nhiên đặc trưng của Tây Nguyên.',
-    coordinates: [108.062, 12.493],
+    address: 'Xã Ea Na, Huyện Krông Ana, Đắk Lắk',
+    coordinates: [107.8897, 12.5419],
     image:
       'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
   },
@@ -84,7 +92,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Liên Sơn, Lắk',
     description:
       'Hồ nước ngọt tự nhiên nổi tiếng, gắn với cảnh quan núi rừng và đời sống văn hóa của cộng đồng địa phương.',
-    coordinates: [108.177, 12.443],
+    address: 'Thị trấn Liên Sơn, Huyện Lắk, Đắk Lắk',
+    coordinates: [108.18, 12.4225],
     image:
       'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
   },
@@ -95,7 +104,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Buôn Đôn',
     description:
       'Vùng đất giàu bản sắc văn hóa các dân tộc Tây Nguyên, gắn với cảnh quan sông Sêrêpốk và du lịch cộng đồng.',
-    coordinates: [107.72, 12.876],
+    address: 'Buôn Trí A, Xã Krông Na, Huyện Buôn Đôn, Đắk Lắk',
+    coordinates: [107.7911, 12.8802],
   },
   {
     id: 'coffeemuseum',
@@ -104,7 +114,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Buôn Ma Thuột',
     description:
       'Không gian trưng bày và trải nghiệm văn hóa cà phê, một dấu ấn đặc trưng của Buôn Ma Thuột.',
-    coordinates: [108.044, 12.657],
+    address: 'Đường Nguyễn Đình Chiểu, P. Tân Lợi, TP. Buôn Ma Thuột, Đắk Lắk',
+    coordinates: [108.0447, 12.691],
   },
   {
     id: 'yokdon',
@@ -113,7 +124,8 @@ const mapPlaces: MapPlace[] = [
     area: 'Buôn Đôn',
     description:
       'Khu bảo tồn thiên nhiên có hệ sinh thái rừng khộp đặc trưng, phù hợp cho hoạt động tìm hiểu thiên nhiên.',
-    coordinates: [107.72, 12.91],
+    address: 'Xã Krông Na, Huyện Buôn Đôn, Đắk Lắk',
+    coordinates: [107.6707, 12.8038],
   },
 ];
 
@@ -342,6 +354,27 @@ export default function App() {
   const [mapEmbedError, setMapEmbedError] = useState(false);
   const [mapCategoryFilter, setMapCategoryFilter] = useState<'Tất cả' | 'Thiên nhiên' | 'Văn hóa'>('Tất cả');
   const [selectedMapPlaceId, setSelectedMapPlaceId] = useState<string>('draynur');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [aiApiKey, setAiApiKey] = useState('');
+  const [aiMessages, setAiMessages] = useState<AIChatMessage[]>([
+    {
+      id: 'welcome',
+      role: 'assistant',
+      engine: 'smart-local',
+      content:
+        'Xin chào! Mình là **Trợ lý AI Du lịch Đắk Lắk**.\nBạn muốn lên lịch trình, tìm tour, khách sạn, đặc sản hay chỉ đường Google Maps đến địa điểm nào?',
+      followUps: [
+        'Lịch trình 2N1Đ Buôn Ma Thuột',
+        'Tìm khách sạn trung tâm',
+        'Chỉ đường Thác Dray Nur',
+        'Ăn gì ngon ở Đắk Lắk?',
+      ],
+    },
+  ]);
+  const aiScrollRef = useRef<ScrollViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const lastSyncErrorRef = useRef<string | null>(null);
 
@@ -533,6 +566,51 @@ export default function App() {
       await Linking.openURL(url);
     } catch {
       Alert.alert('Không mở được liên kết', 'Hãy kiểm tra kết nối mạng rồi thử lại.');
+    }
+  };
+
+  const sendAiMessage = async (textOverride?: string) => {
+    const text = (textOverride ?? aiInput).trim();
+    if (!text || aiLoading) return;
+
+    const userMsg: AIChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: text,
+    };
+
+    const nextHistory = [...aiMessages, userMsg];
+    setAiMessages(nextHistory);
+    if (!textOverride) setAiInput('');
+    setAiLoading(true);
+
+    setTimeout(() => {
+      aiScrollRef.current?.scrollToEnd({ animated: true });
+    }, 60);
+
+    try {
+      const result = await askDakLakAI({
+        messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+        items,
+        mapPlaces: mapPlaces as AIMapPlace[],
+        customApiKey: aiApiKey,
+      });
+
+      const assistantMsg: AIChatMessage = {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        content: result.reply,
+        recommendedItems: result.recommendedItems,
+        recommendedMapPlaces: result.recommendedMapPlaces,
+        followUps: result.followUps,
+        engine: result.engine,
+      };
+      setAiMessages((prev) => [...prev, assistantMsg]);
+    } finally {
+      setAiLoading(false);
+      setTimeout(() => {
+        aiScrollRef.current?.scrollToEnd({ animated: true });
+      }, 100);
     }
   };
 
@@ -1078,6 +1156,7 @@ export default function App() {
                 </Text>
               </View>
               <Text style={styles.mapSelectedName}>{activePlace.name}</Text>
+              <Text style={styles.mapSelectedAddress}>{activePlace.address}</Text>
               <Text style={styles.mapSelectedDesc}>{activePlace.description}</Text>
 
               <View style={styles.mapSelectedActions}>
@@ -1249,7 +1328,210 @@ export default function App() {
             />
           </View>
         )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mở Trợ lý AI Du lịch Đắk Lắk"
+          onPress={() => setAiOpen(true)}
+          style={({ pressed }) => [
+            styles.aiFab,
+            isWide && styles.aiFabWide,
+            pressed && styles.pressed,
+          ]}
+        >
+          <MaterialCommunityIcons name="creation" size={18} color="#082c3a" />
+          <Text style={styles.aiFabText}>Hỏi AI</Text>
+        </Pressable>
       </View>
+
+      <Modal
+        visible={aiOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAiOpen(false)}
+      >
+        <View style={styles.aiModalOverlay}>
+          <View style={[styles.aiModalSheet, isWide && styles.aiModalSheetWide]}>
+            <View style={styles.aiHeader}>
+              <View style={styles.aiHeaderLeft}>
+                <View style={styles.aiAvatar}>
+                  <MaterialCommunityIcons name="creation" size={18} color="#082c3a" />
+                </View>
+                <View>
+                  <Text style={styles.aiHeaderTitle}>Trợ lý AI Đắk Lắk</Text>
+                  <Text style={styles.aiHeaderSub}>
+                    {aiMessages[aiMessages.length - 1]?.engine === 'gemini' || aiApiKey.trim()
+                      ? 'Powered by Gemini AI · Dữ liệu trực tiếp'
+                      : 'DakLak Smart AI · Dữ liệu trực tiếp'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.aiHeaderActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cài đặt API Key"
+                  onPress={() => setAiSettingsOpen((prev) => !prev)}
+                  style={({ pressed }) => [styles.aiIconBtn, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="cog-outline" size={18} color="#d6f0eb" />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đóng trợ lý AI"
+                  onPress={() => setAiOpen(false)}
+                  style={({ pressed }) => [styles.aiIconBtn, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="close" size={18} color="#d6f0eb" />
+                </Pressable>
+              </View>
+            </View>
+
+            {aiSettingsOpen && (
+              <View style={styles.aiSettingsBox}>
+                <Text style={styles.aiSettingsLabel}>
+                  Gemini API Key (tùy chọn — nếu Vercel chưa gắn biến GEMINI_API_KEY):
+                </Text>
+                <TextInput
+                  value={aiApiKey}
+                  onChangeText={setAiApiKey}
+                  placeholder="AIza..."
+                  placeholderTextColor="#789299"
+                  secureTextEntry
+                  style={styles.aiSettingsInput}
+                />
+              </View>
+            )}
+
+            <ScrollView
+              ref={aiScrollRef}
+              style={styles.aiMessagesScroll}
+              contentContainerStyle={styles.aiMessagesContent}
+            >
+              {aiMessages.map((msg) => {
+                const isUser = msg.role === 'user';
+                return (
+                  <View key={msg.id} style={styles.aiMessageGroup}>
+                    <View style={[styles.aiBubble, isUser ? styles.aiBubbleUser : styles.aiBubbleBot]}>
+                      <Text style={[styles.aiBubbleText, isUser && styles.aiBubbleTextUser]}>
+                        {msg.content.replace(/\*\*/g, '')}
+                      </Text>
+                    </View>
+
+                    {!isUser && msg.recommendedItems && msg.recommendedItems.length > 0 && (
+                      <View style={styles.aiRecList}>
+                        {msg.recommendedItems.map((item) => (
+                          <Pressable
+                            key={item.id}
+                            onPress={() => {
+                              setAiOpen(false);
+                              setSelectedItem(item);
+                            }}
+                            style={({ pressed }) => [styles.aiRecCard, pressed && styles.pressed]}
+                          >
+                            <Image source={{ uri: item.image }} style={styles.aiRecImage} />
+                            <View style={styles.aiRecCopy}>
+                              <Text style={styles.aiRecCat}>
+                                {categoryLabels[item.category].toUpperCase()}
+                              </Text>
+                              <Text style={styles.aiRecTitle} numberOfLines={2}>
+                                {item.title}
+                              </Text>
+                              {item.price ? (
+                                <Text style={styles.aiRecPrice}>{formatPrice(item.price)}</Text>
+                              ) : null}
+                            </View>
+                            <MaterialCommunityIcons name="chevron-right" size={18} color="#176f68" />
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+
+                    {!isUser && msg.recommendedMapPlaces && msg.recommendedMapPlaces.length > 0 && (
+                      <View style={styles.aiRecList}>
+                        {msg.recommendedMapPlaces.map((mp) => (
+                          <Pressable
+                            key={mp.id}
+                            onPress={() => {
+                              setSelectedMapPlaceId(mp.id);
+                              setScreen('map');
+                              setAiOpen(false);
+                            }}
+                            style={({ pressed }) => [styles.aiMapCard, pressed && styles.pressed]}
+                          >
+                            <MaterialCommunityIcons name="map-marker-radius" size={20} color="#176f68" />
+                            <View style={styles.aiRecCopy}>
+                              <Text style={styles.aiRecTitle}>{mp.name}</Text>
+                              <Text style={styles.aiMapAddr} numberOfLines={2}>
+                                {mp.address}
+                              </Text>
+                            </View>
+                            <Pressable
+                              onPress={() =>
+                                void openWebsite(
+                                  `https://www.google.com/maps/search/?api=1&query=${mp.coordinates[1]},${mp.coordinates[0]}`,
+                                )
+                              }
+                              style={styles.aiMapGpsBtn}
+                            >
+                              <Text style={styles.aiMapGpsText}>Maps ↗</Text>
+                            </Pressable>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+
+                    {!isUser && msg.followUps && msg.followUps.length > 0 && (
+                      <View style={styles.aiFollowUpRow}>
+                        {msg.followUps.map((chip) => (
+                          <Pressable
+                            key={chip}
+                            onPress={() => void sendAiMessage(chip)}
+                            style={({ pressed }) => [styles.aiFollowUpChip, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.aiFollowUpText}>{chip}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
+              {aiLoading && (
+                <View style={[styles.aiBubble, styles.aiBubbleBot, styles.aiTypingBubble]}>
+                  <ActivityIndicator size="small" color="#176f68" />
+                  <Text style={styles.aiTypingText}>AI đang phân tích dữ liệu Đắk Lắk...</Text>
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={styles.aiInputBar}>
+              <TextInput
+                value={aiInput}
+                onChangeText={setAiInput}
+                placeholder="Hỏi lịch trình, tour, khách sạn, ăn uống..."
+                placeholderTextColor="#7b8f94"
+                onSubmitEditing={() => void sendAiMessage()}
+                returnKeyType="send"
+                style={styles.aiTextInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gửi câu hỏi cho AI"
+                disabled={aiLoading || !aiInput.trim()}
+                onPress={() => void sendAiMessage()}
+                style={({ pressed }) => [
+                  styles.aiSendBtn,
+                  (!aiInput.trim() || aiLoading) && styles.aiSendBtnDisabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <MaterialCommunityIcons name="send" size={18} color="#ffffff" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <FilterModal
         visible={filterOpen}
@@ -4322,6 +4604,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
   },
+  mapSelectedAddress: {
+    marginTop: 4,
+    color: '#187c70',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   mapSelectedDesc: {
     marginTop: 6,
     color: '#576f73',
@@ -4445,5 +4733,282 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13,
     fontWeight: '700',
+  },
+  aiFab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: '#82dcca',
+    borderWidth: 1,
+    borderColor: '#54bfa9',
+    shadowColor: '#082c3a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  aiFabWide: {
+    bottom: 24,
+    right: 24,
+  },
+  aiFabText: {
+    color: '#082c3a',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  aiModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 28, 36, 0.56)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  aiModalSheet: {
+    width: '100%',
+    height: '88%',
+    backgroundColor: '#f7faf9',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    overflow: 'hidden',
+  },
+  aiModalSheetWide: {
+    width: 480,
+    maxHeight: '85%',
+    marginBottom: 24,
+    borderRadius: 22,
+  },
+  aiHeader: {
+    backgroundColor: '#082c3a',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  aiHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  aiAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#82dcca',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiHeaderTitle: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  aiHeaderSub: {
+    color: '#9fd8cd',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  aiHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiSettingsBox: {
+    backgroundColor: '#eaf3f0',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#d2e4de',
+  },
+  aiSettingsLabel: {
+    color: '#173b49',
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  aiSettingsInput: {
+    backgroundColor: '#ffffff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#c5dcd5',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 12,
+    color: '#173b49',
+  },
+  aiMessagesScroll: {
+    flex: 1,
+  },
+  aiMessagesContent: {
+    padding: 14,
+    gap: 14,
+  },
+  aiMessageGroup: {
+    gap: 8,
+  },
+  aiBubble: {
+    maxWidth: '88%',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 16,
+  },
+  aiBubbleUser: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#087e78',
+    borderBottomRightRadius: 4,
+  },
+  aiBubbleBot: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#dceae5',
+    borderBottomLeftRadius: 4,
+  },
+  aiBubbleText: {
+    color: '#173b49',
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  aiBubbleTextUser: {
+    color: '#ffffff',
+  },
+  aiTypingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiTypingText: {
+    color: '#4e6b73',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  aiRecList: {
+    gap: 8,
+  },
+  aiRecCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 8,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d7e6df',
+  },
+  aiRecImage: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: '#e4efec',
+  },
+  aiRecCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  aiRecCat: {
+    color: '#187c70',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  aiRecTitle: {
+    color: '#173b49',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  aiRecPrice: {
+    color: '#b7422f',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  aiMapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#eef7f4',
+    borderWidth: 1,
+    borderColor: '#cde4dc',
+  },
+  aiMapAddr: {
+    color: '#4d6a70',
+    fontSize: 11.5,
+  },
+  aiMapGpsBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#b9dcd2',
+  },
+  aiMapGpsText: {
+    color: '#176f68',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  aiFollowUpRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  aiFollowUpChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#e6f4f0',
+    borderWidth: 1,
+    borderColor: '#bfe0d6',
+  },
+  aiFollowUpText: {
+    color: '#135f59',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  aiInputBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#dce9e4',
+  },
+  aiTextInput: {
+    flex: 1,
+    backgroundColor: '#f3f8f6',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#d0e2dc',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: '#173b49',
+  },
+  aiSendBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#087e78',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiSendBtnDisabled: {
+    backgroundColor: '#9abbb6',
   },
 });
