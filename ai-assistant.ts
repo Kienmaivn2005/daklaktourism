@@ -273,8 +273,74 @@ function buildSmartLocalResponse(
       recommendedMapPlaces: [mapPlaces[1], mapPlaces[2]].filter(Boolean),
       followUps: [
         'Lập lịch trình 3 ngày 2 đêm',
-        'Gợi ý tour ngắm thác Dray Nur',
+        'Chi phí du lịch Đắk Lắk khoảng bao nhiêu?',
         'Đặc sản nên mua làm quà?',
+      ],
+    };
+  }
+
+  // 4b. Chi phí / Ngân sách / Giá vé
+  if (/(chi phi|ngan sach|het bao nhieu|gia ve|tiet kiem|du toan)/.test(queryNorm)) {
+    return {
+      engine: 'smart-local',
+      reply: [
+        'Dự toán **chi phí du lịch Đắk Lắk 2N1Đ – 3N2Đ** tham khảo (tính/người):',
+        '',
+        '• **Lưu trú:** 450.000đ – 1.400.000đ/đêm (khách sạn trung tâm Buôn Ma Thuột hoặc resort).',
+        '• **Di chuyển nội tỉnh:** Thuê xe máy ~120.000–150.000đ/ngày hoặc thuê ô tô/tour ghép.',
+        '• **Ăn uống & Cà phê:** ~250.000–400.000đ/ngày (bún đỏ, cơm lam gà nướng, cà phê Ban Mê).',
+        '• **Vé tham quan tham khảo:** Thác Dray Nur ~30.000đ, Bảo tàng Thế giới Cà phê ~75.000–150.000đ, Cầu treo Buôn Đôn ~40.000đ.',
+        '',
+        '👉 Tổng chi phí tự túc 2N1Đ thường dao động **1.800.000đ – 3.200.000đ/người** (chưa gồm vé máy bay/xe khách đường dài).',
+      ].join('\n'),
+      recommendedItems: pickBestItems(items, 'tour khach san', ['tour', 'hotel'], 3),
+      recommendedMapPlaces: [mapPlaces[4], mapPlaces[1]].filter(Boolean),
+      followUps: [
+        'Lịch trình 2N1Đ Buôn Ma Thuột',
+        'Di chuyển đến Đắk Lắk bằng gì?',
+        'Tìm khách sạn trung tâm',
+      ],
+    };
+  }
+
+  // 4c. Di chuyển / Sân bay / Thuê xe
+  if (/(di chuyen|phuong tien|san bay|may bay|xe khach|thue xe|duong di)/.test(queryNorm)) {
+    return {
+      engine: 'smart-local',
+      reply: [
+        'Hướng dẫn **di chuyển đến và đi lại tại Đắk Lắk**:',
+        '',
+        '• **Đường hàng không:** Bay thẳng đến **Sân bay Buôn Ma Thuột (BMV)** từ TP.HCM (~1h), Hà Nội (~1h45), Đà Nẵng (~1h15). Sân bay cách trung tâm ~8 km.',
+        '• **Xe khách giường nằm / Limousine:** Từ TP.HCM đi Quốc lộ 14 mất ~7–8 tiếng; từ Nha Trang qua Quốc lộ 26 mất ~3,5–4 tiếng.',
+        '• **Đi lại tại Đắk Lắk:** Trung tâm Buôn Ma Thuột cách **Thác Dray Nur** ~25 km, **Vườn quốc gia Yok Đôn & Buôn Đôn** ~40–42 km, **Hồ Lắk** ~52 km.',
+      ].join('\n'),
+      recommendedItems: pickBestItems(items, 'xe dua don dich vu', ['service', 'tour'], 3),
+      recommendedMapPlaces: [mapPlaces[0], mapPlaces[1]].filter(Boolean),
+      followUps: [
+        'Chi phí dự kiến cho chuyến đi?',
+        'Lịch trình 3 ngày 2 đêm chi tiết',
+        'Chỉ đường đến Bảo tàng Cà phê',
+      ],
+    };
+  }
+
+  // 4d. Văn hóa cồng chiêng / Ê Đê / M'Nông
+  if (/(cong chieng|van hoa|e de|mnong|nha dai|ruou can|ban sac)/.test(queryNorm)) {
+    return {
+      engine: 'smart-local',
+      reply: [
+        'Trải nghiệm **Văn hóa Tây Nguyên đặc sắc** tại Đắk Lắk:',
+        '',
+        '• **Không gian văn hóa Cồng chiêng Tây Nguyên** (Di sản văn hóa phi vật thể UNESCO) kết hợp thưởng thức rượu cần và múa xoang.',
+        '• **Buôn Đôn & Buôn Ako Dhông:** Tham quan nhà dài truyền thống của đồng bào Ê Đê, nhà sàn cổ của Vua săn voi.',
+        '• **Bảo tàng Thế giới Cà phê:** Khám phá lịch sử cà phê toàn cầu và văn hóa cà phê Ban Mê.',
+      ].join('\n'),
+      recommendedItems: pickBestItems(items, 'cong chieng e de van hoa', ['activity', 'tour', 'destination'], 3),
+      recommendedMapPlaces: [mapPlaces[3], mapPlaces[4]].filter(Boolean),
+      followUps: [
+        'Chỉ đường đến Buôn Đôn',
+        'Lịch trình 2N1Đ văn hóa & thiên nhiên',
+        'Ăn gì ngon ở Đắk Lắk?',
       ],
     };
   }

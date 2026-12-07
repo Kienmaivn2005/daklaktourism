@@ -233,11 +233,39 @@ function itemActionLabel(category: CatalogCategory): string {
   return 'Xem chi tiết';
 }
 
-function itemDetailActionLabel(category: CatalogCategory): string {
+function itemDetailActionLabel(category: CatalogCategory, href?: string): string {
   if (category === 'tour') return 'Xem lịch trình và đặt tour';
   if (category === 'service') return 'Xem dịch vụ trên website';
   if (category === 'article') return 'Đọc bài viết trên website';
+  if (category === 'destination' && href?.includes('google.com/maps')) {
+    return 'Mở chỉ đường Google Maps';
+  }
   return 'Xem chi tiết trên website';
+}
+
+function renderAiRichText(content: string, isUser: boolean) {
+  const parts = content.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <Text
+          key={idx}
+          style={[
+            styles.aiBubbleText,
+            isUser && styles.aiBubbleTextUser,
+            styles.aiBubbleTextBold,
+          ]}
+        >
+          {part.slice(2, -2)}
+        </Text>
+      );
+    }
+    return (
+      <Text key={idx} style={[styles.aiBubbleText, isUser && styles.aiBubbleTextUser]}>
+        {part}
+      </Text>
+    );
+  });
 }
 
 function uniqueFacets(items: CatalogItem[]): CatalogFacet[] {
@@ -342,7 +370,18 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [category, setCategory] = useState<CatalogCategory>('hotel');
   const [query, setQuery] = useState('');
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('daklak_favorites_v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
   const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedFacets, setSelectedFacets] = useState<string[]>([]);
@@ -557,11 +596,19 @@ export default function App() {
   };
 
   const toggleFavorite = (itemId: string) => {
-    setFavorites((current) =>
-      current.includes(itemId)
+    setFavorites((current) => {
+      const next = current.includes(itemId)
         ? current.filter((id) => id !== itemId)
-        : [...current, itemId],
-    );
+        : [...current, itemId];
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('daklak_favorites_v1', JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return next;
+    });
   };
 
   const openWebsite = async (url: string) => {
@@ -1372,6 +1419,16 @@ export default function App() {
               <View style={styles.aiHeaderActions}>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel="Làm mới hội thoại AI"
+                  onPress={() =>
+                    setAiMessages((prev) => (prev.length > 0 ? [prev[0]] : prev))
+                  }
+                  style={({ pressed }) => [styles.aiIconBtn, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="refresh" size={18} color="#d6f0eb" />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Cài đặt API Key"
                   onPress={() => setAiSettingsOpen((prev) => !prev)}
                   style={({ pressed }) => [styles.aiIconBtn, pressed && styles.pressed]}
@@ -1416,7 +1473,7 @@ export default function App() {
                   <View key={msg.id} style={styles.aiMessageGroup}>
                     <View style={[styles.aiBubble, isUser ? styles.aiBubbleUser : styles.aiBubbleBot]}>
                       <Text style={[styles.aiBubbleText, isUser && styles.aiBubbleTextUser]}>
-                        {msg.content.replace(/\*\*/g, '')}
+                        {renderAiRichText(msg.content, isUser)}
                       </Text>
                     </View>
 
@@ -1652,7 +1709,7 @@ export default function App() {
                   <Text style={styles.bookButtonText}>
                     {selectedItem.category === 'tour'
                       ? 'Đặt tour'
-                      : itemDetailActionLabel(selectedItem.category)}
+                      : itemDetailActionLabel(selectedItem.category, selectedItem.href)}
                   </Text>
                   <Text style={styles.bookButtonArrow}>→</Text>
                 </Pressable>
@@ -4887,6 +4944,9 @@ const styles = StyleSheet.create({
   },
   aiBubbleTextUser: {
     color: '#ffffff',
+  },
+  aiBubbleTextBold: {
+    fontWeight: '800',
   },
   aiTypingBubble: {
     flexDirection: 'row',
