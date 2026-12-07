@@ -19,7 +19,7 @@ export type CatalogFacet = {
 export type CatalogItem = {
   id: string;
   title: string;
-  image: string;
+  image: string | number;
   href: string;
   category: CatalogCategory;
   excerpt?: string;
@@ -48,7 +48,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'center',
     title: 'Quảng trường 10/3',
-    image: 'https://cdn.tienphong.vn/images/vfxVTqNZg61oqW4AULbiy12yEX-BwiyFmGKDnuSdhfw0Y60ph-0BL_B5Bl8M_S7bSCxqvFvUYPwJVHHJKHszfQ/tp-9.jpg.webp',
+    image: require('./assets/quang-truong-10-3.jpg'),
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.6829,108.0476&travelmode=driving',
     category: 'destination',
     address: 'Đường Trường Chinh, P. Thắng Lợi, TP. Buôn Ma Thuột, Tỉnh Đắk Lắk',

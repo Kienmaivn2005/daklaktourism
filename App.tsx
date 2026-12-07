@@ -225,6 +225,10 @@ const travelerServiceLinks: Array<{
   },
 ];
 
+function imageSource(src: string | number) {
+  return typeof src === 'string' ? { uri: src } : src;
+}
+
 function facetKey(facet: CatalogFacet): string {
   return `${facet.taxonomy}:${facet.slug}`;
 }
@@ -1635,7 +1639,7 @@ export default function App() {
                             }}
                             style={({ pressed }) => [styles.aiRecCard, pressed && styles.pressed]}
                           >
-                            <Image source={{ uri: item.image }} style={styles.aiRecImage} />
+                            <Image source={imageSource(item.image)} style={styles.aiRecImage} />
                             <View style={styles.aiRecCopy}>
                               <Text style={styles.aiRecCat}>
                                 {categoryLabels[item.category].toUpperCase()}
@@ -1788,7 +1792,7 @@ export default function App() {
               >
                 <View style={styles.sheetHandle} />
                 <Image
-                  source={{ uri: selectedItem.image }}
+                  source={imageSource(selectedItem.image)}
                   style={styles.detailImage}
                   resizeMode="cover"
                 />
@@ -2615,7 +2619,7 @@ function CatalogCard({
             </View>
           ) : (
             <Image
-              source={{ uri: item.image }}
+              source={imageSource(item.image)}
               style={styles.cardImage}
               resizeMode="cover"
               onError={() => setImageFailed(true)}
