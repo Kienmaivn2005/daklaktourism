@@ -1428,7 +1428,7 @@ export default function App() {
             <View style={styles.desktopNav}>
               <HeaderLink label="Trang chủ" active={screen === 'home'} onPress={() => setScreen('home')} />
               <HeaderLink label="Điểm đến" active={screen === 'browse' && category === 'destination'} onPress={() => openCategory('destination')} />
-              <HeaderLink label="Bản đồ" active={screen === 'map'} onPress={() => setScreen('map')} />
+              <HeaderLink label="Bản đồ số" active={screen === 'map'} onPress={() => setScreen('map')} />
               <HeaderLink label="Lưu trú" active={screen === 'browse' && category === 'hotel'} onPress={() => openCategory('hotel')} />
               <HeaderLink label="Tours" active={screen === 'browse' && category === 'tour'} onPress={() => openCategory('tour')} />
               <HeaderLink label="Dịch vụ" active={screen === 'browse' && category === 'service'} onPress={() => openCategory('service')} />
@@ -1515,7 +1515,7 @@ export default function App() {
             />
             <NavigationButton
               icon={screen === 'map' ? 'map' : 'map-outline'}
-              label="Bản đồ"
+              label="Bản đồ số"
               active={screen === 'map'}
               onPress={() => setScreen('map')}
             />
