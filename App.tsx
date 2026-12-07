@@ -419,7 +419,10 @@ export default function App() {
             }
 
             return [
-              ...catalog.items.filter((item) => item.category !== 'article'),
+              ...destinations,
+              ...catalog.items.filter(
+                (item) => item.category !== 'article' && item.category !== 'destination',
+              ),
               ...latestArticles,
             ];
           });

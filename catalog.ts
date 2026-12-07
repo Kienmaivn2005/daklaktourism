@@ -44,46 +44,58 @@ export const heroImage =
 
 export const destinations: CatalogItem[] = [
   {
-    id: 'mui-dien',
-    title: 'Mũi Điện',
-    image: `${site}/wp-content/uploads/2022/04/z6623781722221_320d389b397787220cb88fc3500910eb-1-1.jpg`,
-    href: `${site}/location/diem-den/mui-dien/`,
+    id: 'center',
+    title: 'Quảng trường 10/3',
+    image: `${site}/wp-content/uploads/2022/05/snapedit_1753085288737-1-900x600.jpeg`,
+    href: 'https://www.google.com/maps/search/?api=1&query=12.6829,108.0476',
     category: 'destination',
+    excerpt:
+      'Văn hóa · Buôn Ma Thuột. Không gian sinh hoạt cộng đồng ở trung tâm Buôn Ma Thuột, thuận tiện để bắt đầu hành trình khám phá thành phố.',
   },
   {
-    id: 'da-lat',
-    title: 'Đà Lạt',
-    image: `${site}/wp-content/uploads/2022/04/z6623781667526_878264578ef691934a9711b88c1e7a5b-1-1.jpg`,
-    href: `${site}/location/diem-den/da-lat/`,
+    id: 'draynur',
+    title: 'Thác Dray Nur',
+    image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
+    href: 'https://www.google.com/maps/search/?api=1&query=12.5419,107.8897',
     category: 'destination',
+    excerpt:
+      'Thiên nhiên · Krông Ana. Thắng cảnh thác nước nổi bật trên dòng Sêrêpốk, với không gian thiên nhiên đặc trưng của Tây Nguyên.',
   },
   {
-    id: 'ghenh-da-dia',
-    title: 'Ghềnh Đá Đĩa',
-    image: `${site}/wp-content/uploads/2022/04/z6623781583893_95a5da877c78d959229d773eadcec74f-1-1.jpg`,
-    href: `${site}/location/diem-den/ghenh-da-dia/`,
+    id: 'lak',
+    title: 'Hồ Lắk',
+    image: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
+    href: 'https://www.google.com/maps/search/?api=1&query=12.4225,108.18',
     category: 'destination',
+    excerpt:
+      'Thiên nhiên · Liên Sơn, Lắk. Hồ nước ngọt tự nhiên nổi tiếng, gắn với cảnh quan núi rừng và đời sống văn hóa của cộng đồng địa phương.',
   },
   {
-    id: 'mang-den',
-    title: 'Măng Đen',
-    image: `${site}/wp-content/uploads/2022/04/z6623781694568_4aa520aa9dbaa043c944e39198161583-1-1.jpg`,
-    href: `${site}/location/diem-den/mang-den/`,
+    id: 'buondon',
+    title: 'Buôn Đôn',
+    image: `${site}/wp-content/uploads/2022/05/3.5.Co_Thon_-_buon_lang_trong_th-900x600.jpg`,
+    href: 'https://www.google.com/maps/search/?api=1&query=12.8802,107.7911',
     category: 'destination',
+    excerpt:
+      'Văn hóa · Buôn Đôn. Vùng đất giàu bản sắc văn hóa các dân tộc Tây Nguyên, gắn với cảnh quan sông Sêrêpốk và du lịch cộng đồng.',
   },
   {
-    id: 'ta-dung',
-    title: 'Tà Đùng',
-    image: `${site}/wp-content/uploads/2022/04/z6623781613699_19fccabbe1490c82148ecd161f7fff70-1-1.jpg`,
-    href: `${site}/location/diem-den/ta-dung/`,
+    id: 'coffeemuseum',
+    title: 'Bảo tàng Thế giới Cà phê',
+    image: `${site}/wp-content/uploads/2022/05/Tour-du-lich-daklaktourism-2-1-900x600.jpg`,
+    href: 'https://www.google.com/maps/search/?api=1&query=12.691,108.0447',
     category: 'destination',
+    excerpt:
+      'Văn hóa · Buôn Ma Thuột. Không gian trưng bày và trải nghiệm văn hóa cà phê, một dấu ấn đặc trưng của Buôn Ma Thuột.',
   },
   {
-    id: 'thap-nghinh-phong',
-    title: 'Tháp Nghinh Phong',
-    image: `${site}/wp-content/uploads/2022/04/z6623781560308_7e6ec968c577bee73c95b6563801f78d-1-1.jpg`,
-    href: `${site}/location/diem-den/thap-nghinh-phong/`,
+    id: 'yokdon',
+    title: 'Vườn quốc gia Yok Đôn',
+    image: `${site}/wp-content/uploads/2022/05/ho-lak-900x600.jpg`,
+    href: 'https://www.google.com/maps/search/?api=1&query=12.8038,107.6707',
     category: 'destination',
+    excerpt:
+      'Thiên nhiên · Buôn Đôn. Khu bảo tồn thiên nhiên có hệ sinh thái rừng khộp đặc trưng, phù hợp cho hoạt động tìm hiểu thiên nhiên.',
   },
 ];
 
