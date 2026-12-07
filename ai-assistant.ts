@@ -532,3 +532,122 @@ export async function askDakLakAI(params: {
   // 3. Always-available Smart Local RAG & Itinerary Engine
   return buildSmartLocalResponse(messages, items, mapPlaces);
 }
+
+export type UserCoords = {
+  latitude: number;
+  longitude: number;
+};
+
+export function haversineKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function buildGoogleMapsDirectionsUrl(
+  destLat: number,
+  destLng: number,
+  userCoords?: UserCoords | null,
+): string {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${destLat},${destLng}`,
+    travelmode: 'driving',
+  });
+  if (userCoords) {
+    params.set('origin', `${userCoords.latitude},${userCoords.longitude}`);
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+export type DestinationInsight = {
+  bestTime: string;
+  ticketInfo: string;
+  aiTip: string;
+};
+
+const DESTINATION_INSIGHTS: Record<string, DestinationInsight> = {
+  center: {
+    bestTime: 'Buổi sáng sớm (06:30–08:30) hoặc buổi tối (18:30–21:30)',
+    ticketInfo: 'Miễn phí tham quan · Gửi xe xung quanh quảng trường',
+    aiTip:
+      'Điểm xuất phát lý tưởng ngay trung tâm TP. Buôn Ma Thuột. Gần đường sách cà phê và nhiều quán bún đỏ, bánh ướt thịt nướng ngon.',
+  },
+  draynur: {
+    bestTime: '07:30–11:00 hoặc 14:30–17:00 (đẹp nhất mùa nước từ tháng 5–11)',
+    ticketInfo: 'Vé vào cổng tham khảo: ~30.000đ/người',
+    aiTip:
+      'Cách trung tâm BMT ~25 km theo QL14 hướng Đắk Nông. Nên mang giày bám tốt vì đá quanh thác khá trơn, kết hợp đi cầu treo sang thác Dray Sáp.',
+  },
+  lak: {
+    bestTime: '06:00–09:00 (bình minh) hoặc 16:00–17:45 (hoàng hôn trên hồ)',
+    ticketInfo: 'Tham quan hồ miễn phí · Thuê thuyền độc mộc theo giờ',
+    aiTip:
+      'Cách trung tâm BMT ~52 km theo QL27. Nên kết hợp thăm Buôn Jun, Biệt điện Bảo Đại và thưởng thức chả cá thác lác Hồ Lắk.',
+  },
+  buondon: {
+    bestTime: '08:00–11:30 hoặc 14:00–16:30 (mùa khô tháng 11–4 đi rất thuận tiện)',
+    ticketInfo: 'Vé khu du lịch cầu treo tham khảo: ~40.000đ/người',
+    aiTip:
+      'Cách BMT ~42 km về hướng Tây Bắc. Nổi bật với cầu treo bắc qua sông Sêrêpốk, nhà sàn cổ Vua săn voi và đặc sản gà nướng cơm lam.',
+  },
+  coffeemuseum: {
+    bestTime: '08:00–17:30 hàng ngày (ánh sáng chụp ảnh đẹp nhất 08:30–10:30)',
+    ticketInfo: 'Vé tham quan bảo tàng tham khảo: ~75.000đ – 150.000đ/người',
+    aiTip:
+      'Nằm ngay trong khu Thành phố Cà phê (P. Tân Lợi). Kiến trúc nhà dài Tây Nguyên cực kỳ ấn tượng, có quầy thưởng thức cà phê đặc sản.',
+  },
+  yokdon: {
+    bestTime: '07:30–16:00 (lý tưởng nhất vào mùa khô từ tháng 11–4)',
+    ticketInfo: 'Vé vào vườn quốc gia tham khảo: ~60.000đ/người',
+    aiTip:
+      'Cách trung tâm BMT ~40 km. Phù hợp trekking rừng khộp, ngắm sông Sêrêpốk và trải nghiệm du lịch thân thiện với voi (không cưỡi voi).',
+  },
+};
+
+export function getDestinationSmartInsight(
+  placeId: string,
+  destCoords?: [number, number],
+  userCoords?: UserCoords | null,
+): DestinationInsight & { distanceText: string | null; etaText: string | null } {
+  const base = DESTINATION_INSIGHTS[placeId] ?? {
+    bestTime: '07:30–17:00 hàng ngày',
+    ticketInfo: 'Liên hệ hoặc xem trực tiếp tại điểm đến',
+    aiTip: 'Nên kiểm tra thời tiết trước khi khởi hành và chuẩn bị nước uống đầy đủ.',
+  };
+
+  if (!destCoords || !userCoords) {
+    return { ...base, distanceText: null, etaText: null };
+  }
+
+  const straightKm = haversineKm(
+    userCoords.latitude,
+    userCoords.longitude,
+    destCoords[1],
+    destCoords[0],
+  );
+  // Road distance in Tây Nguyên is typically ~1.25x straight-line distance
+  const roadKm = Math.max(0.2, straightKm * 1.25);
+  const etaMinutes = Math.max(3, Math.round((roadKm / 42) * 60));
+  const distanceText =
+    roadKm < 1 ? `${Math.round(roadKm * 1000)} m` : `${roadKm.toFixed(1)} km`;
+  const etaText =
+    etaMinutes >= 60
+      ? `${Math.floor(etaMinutes / 60)} giờ ${etaMinutes % 60} phút`
+      : `${etaMinutes} phút`;
+
+  return { ...base, distanceText, etaText };
+}

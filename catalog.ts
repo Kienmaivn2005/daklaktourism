@@ -23,6 +23,8 @@ export type CatalogItem = {
   href: string;
   category: CatalogCategory;
   excerpt?: string;
+  address?: string;
+  coordinates?: [number, number];
   facets?: CatalogFacet[];
   updatedAt?: string;
   publishedAt?: string;
@@ -47,8 +49,10 @@ export const destinations: CatalogItem[] = [
     id: 'center',
     title: 'Quảng trường 10/3',
     image: `${site}/wp-content/uploads/2022/05/snapedit_1753085288737-1-900x600.jpeg`,
-    href: 'https://www.google.com/maps/search/?api=1&query=12.6829,108.0476',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.6829,108.0476&travelmode=driving',
     category: 'destination',
+    address: 'Đường Trường Chinh, P. Thắng Lợi, TP. Buôn Ma Thuột, Tỉnh Đắk Lắk',
+    coordinates: [108.0476, 12.6829],
     excerpt:
       'Văn hóa · Buôn Ma Thuột. Không gian sinh hoạt cộng đồng ở trung tâm Buôn Ma Thuột, thuận tiện để bắt đầu hành trình khám phá thành phố.',
   },
@@ -56,8 +60,10 @@ export const destinations: CatalogItem[] = [
     id: 'draynur',
     title: 'Thác Dray Nur',
     image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
-    href: 'https://www.google.com/maps/search/?api=1&query=12.5419,107.8897',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.5419,107.8897&travelmode=driving',
     category: 'destination',
+    address: 'Thôn Kuốp, Xã Ea Na, Huyện Krông Ana, Tỉnh Đắk Lắk',
+    coordinates: [107.8897, 12.5419],
     excerpt:
       'Thiên nhiên · Krông Ana. Thắng cảnh thác nước nổi bật trên dòng Sêrêpốk, với không gian thiên nhiên đặc trưng của Tây Nguyên.',
   },
@@ -65,8 +71,10 @@ export const destinations: CatalogItem[] = [
     id: 'lak',
     title: 'Hồ Lắk',
     image: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
-    href: 'https://www.google.com/maps/search/?api=1&query=12.4225,108.18',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.4225,108.18&travelmode=driving',
     category: 'destination',
+    address: 'Thị trấn Liên Sơn, Huyện Lắk, Tỉnh Đắk Lắk',
+    coordinates: [108.18, 12.4225],
     excerpt:
       'Thiên nhiên · Liên Sơn, Lắk. Hồ nước ngọt tự nhiên nổi tiếng, gắn với cảnh quan núi rừng và đời sống văn hóa của cộng đồng địa phương.',
   },
@@ -74,8 +82,10 @@ export const destinations: CatalogItem[] = [
     id: 'buondon',
     title: 'Buôn Đôn',
     image: `${site}/wp-content/uploads/2022/05/3.5.Co_Thon_-_buon_lang_trong_th-900x600.jpg`,
-    href: 'https://www.google.com/maps/search/?api=1&query=12.8802,107.7911',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.8802,107.7911&travelmode=driving',
     category: 'destination',
+    address: 'Buôn Trí A, Xã Krông Na, Huyện Buôn Đôn, Tỉnh Đắk Lắk',
+    coordinates: [107.7911, 12.8802],
     excerpt:
       'Văn hóa · Buôn Đôn. Vùng đất giàu bản sắc văn hóa các dân tộc Tây Nguyên, gắn với cảnh quan sông Sêrêpốk và du lịch cộng đồng.',
   },
@@ -83,8 +93,10 @@ export const destinations: CatalogItem[] = [
     id: 'coffeemuseum',
     title: 'Bảo tàng Thế giới Cà phê',
     image: `${site}/wp-content/uploads/2022/05/Tour-du-lich-daklaktourism-2-1-900x600.jpg`,
-    href: 'https://www.google.com/maps/search/?api=1&query=12.691,108.0447',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.691,108.0447&travelmode=driving',
     category: 'destination',
+    address: 'Đường Nguyễn Đình Chiểu, P. Tân Lợi, TP. Buôn Ma Thuột, Tỉnh Đắk Lắk',
+    coordinates: [108.0447, 12.691],
     excerpt:
       'Văn hóa · Buôn Ma Thuột. Không gian trưng bày và trải nghiệm văn hóa cà phê, một dấu ấn đặc trưng của Buôn Ma Thuột.',
   },
@@ -92,8 +104,10 @@ export const destinations: CatalogItem[] = [
     id: 'yokdon',
     title: 'Vườn quốc gia Yok Đôn',
     image: `${site}/wp-content/uploads/2022/05/ho-lak-900x600.jpg`,
-    href: 'https://www.google.com/maps/search/?api=1&query=12.8038,107.6707',
+    href: 'https://www.google.com/maps/dir/?api=1&destination=12.8038,107.6707&travelmode=driving',
     category: 'destination',
+    address: 'Xã Krông Na, Huyện Buôn Đôn, Tỉnh Đắk Lắk',
+    coordinates: [107.6707, 12.8038],
     excerpt:
       'Thiên nhiên · Buôn Đôn. Khu bảo tồn thiên nhiên có hệ sinh thái rừng khộp đặc trưng, phù hợp cho hoạt động tìm hiểu thiên nhiên.',
   },

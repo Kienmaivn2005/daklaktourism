@@ -40,8 +40,11 @@ import {
 import { fetchLiveCatalog } from './catalog-api';
 import {
   askDakLakAI,
+  buildGoogleMapsDirectionsUrl,
+  getDestinationSmartInsight,
   type AIChatMessage,
   type AIMapPlace,
+  type UserCoords,
 } from './ai-assistant';
 
 type Screen = 'home' | 'browse' | 'map' | 'search' | 'saved';
@@ -398,6 +401,8 @@ export default function App() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [aiApiKey, setAiApiKey] = useState('');
+  const [userCoords, setUserCoords] = useState<UserCoords | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
   const [aiMessages, setAiMessages] = useState<AIChatMessage[]>([
     {
       id: 'welcome',
@@ -618,6 +623,68 @@ export default function App() {
       Alert.alert('Không mở được liên kết', 'Hãy kiểm tra kết nối mạng rồi thử lại.');
     }
   };
+
+  const requestUserLocation = (onReady?: (coords: UserCoords) => void) => {
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav || !('geolocation' in nav)) {
+      setGpsStatus('error');
+      return;
+    }
+    setGpsStatus('locating');
+    nav.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: UserCoords = {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        };
+        setUserCoords(coords);
+        setGpsStatus('ready');
+        onReady?.(coords);
+      },
+      () => {
+        setGpsStatus('error');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
+
+  const openDirectionsTo = (destLat: number, destLng: number) => {
+    if (userCoords) {
+      void openWebsite(buildGoogleMapsDirectionsUrl(destLat, destLng, userCoords));
+      return;
+    }
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (nav && 'geolocation' in nav) {
+      setGpsStatus('locating');
+      nav.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords: UserCoords = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          };
+          setUserCoords(coords);
+          setGpsStatus('ready');
+          void openWebsite(buildGoogleMapsDirectionsUrl(destLat, destLng, coords));
+        },
+        () => {
+          setGpsStatus('error');
+          void openWebsite(buildGoogleMapsDirectionsUrl(destLat, destLng, null));
+        },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 },
+      );
+      return;
+    }
+    void openWebsite(buildGoogleMapsDirectionsUrl(destLat, destLng, null));
+  };
+
+  useEffect(() => {
+    if (
+      gpsStatus === 'idle' &&
+      (selectedItem?.category === 'destination' || screen === 'map')
+    ) {
+      requestUserLocation();
+    }
+  }, [selectedItem, screen, gpsStatus]);
 
   const sendAiMessage = async (textOverride?: string) => {
     const text = (textOverride ?? aiInput).trim();
@@ -1221,14 +1288,15 @@ export default function App() {
                 <Pressable
                   accessibilityRole="link"
                   onPress={() =>
-                    void openWebsite(
-                      `https://www.google.com/maps/search/?api=1&query=${activePlace.coordinates[1]},${activePlace.coordinates[0]}`,
+                    openDirectionsTo(
+                      activePlace.coordinates[1],
+                      activePlace.coordinates[0],
                     )
                   }
                   style={({ pressed }) => [styles.mapActionSecondary, pressed && styles.pressed]}
                 >
-                  <MaterialCommunityIcons name="map-marker-radius-outline" size={16} color="#176f68" />
-                  <Text style={styles.mapActionSecondaryText}>Google Maps ↗</Text>
+                  <MaterialCommunityIcons name="navigation-variant-outline" size={16} color="#176f68" />
+                  <Text style={styles.mapActionSecondaryText}>Dẫn đường Maps ↗</Text>
                 </Pressable>
               </View>
             </View>
@@ -1527,13 +1595,11 @@ export default function App() {
                             </View>
                             <Pressable
                               onPress={() =>
-                                void openWebsite(
-                                  `https://www.google.com/maps/search/?api=1&query=${mp.coordinates[1]},${mp.coordinates[0]}`,
-                                )
+                                openDirectionsTo(mp.coordinates[1], mp.coordinates[0])
                               }
                               style={styles.aiMapGpsBtn}
                             >
-                              <Text style={styles.aiMapGpsText}>Maps ↗</Text>
+                              <Text style={styles.aiMapGpsText}>Dẫn đường ↗</Text>
                             </Pressable>
                           </Pressable>
                         ))}
@@ -1673,6 +1739,88 @@ export default function App() {
                     {selectedItem.excerpt ||
                       'Xem thông tin mới nhất, giá và tình trạng đặt chỗ trên website.'}
                   </Text>
+                  {selectedItem.category === 'destination' && (() => {
+                    const fallbackPlace = mapPlaces.find((p) => p.id === selectedItem.id);
+                    const coords = selectedItem.coordinates ?? fallbackPlace?.coordinates;
+                    const addr = selectedItem.address ?? fallbackPlace?.address;
+                    const insight = getDestinationSmartInsight(
+                      selectedItem.id,
+                      coords,
+                      userCoords,
+                    );
+                    return (
+                      <View style={styles.destAiCard}>
+                        {addr && (
+                          <View style={styles.destAddressRow}>
+                            <MaterialCommunityIcons name="map-marker-check" size={18} color="#176f68" />
+                            <View style={styles.destAddressCopy}>
+                              <Text style={styles.destAddressLabel}>ĐỊA CHỈ CHÍNH XÁC GOOGLE MAPS</Text>
+                              <Text style={styles.destAddressValue}>{addr}</Text>
+                              {coords && (
+                                <Text style={styles.destCoordsValue}>
+                                  Tọa độ: {coords[1].toFixed(4)}°N, {coords[0].toFixed(4)}°E
+                                </Text>
+                              )}
+                            </View>
+                          </View>
+                        )}
+
+                        <View style={styles.destGpsBar}>
+                          <MaterialCommunityIcons
+                            name={userCoords ? 'crosshairs-gps' : 'crosshairs'}
+                            size={16}
+                            color="#087e78"
+                          />
+                          {gpsStatus === 'locating' ? (
+                            <Text style={styles.destGpsText}>Đang định vị GPS vị trí của bạn...</Text>
+                          ) : insight.distanceText && insight.etaText ? (
+                            <Text style={styles.destGpsText}>
+                              Từ vị trí của bạn: <Text style={styles.destGpsStrong}>{insight.distanceText}</Text> (~{insight.etaText})
+                            </Text>
+                          ) : (
+                            <Pressable onPress={() => requestUserLocation()}>
+                              <Text style={styles.destGpsAction}>
+                                Bật định vị GPS để tính khoảng cách chính xác →
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
+
+                        <View style={styles.destAiBox}>
+                          <View style={styles.destAiHeader}>
+                            <MaterialCommunityIcons name="creation" size={15} color="#082c3a" />
+                            <Text style={styles.destAiTitle}>Trợ lý AI Dẫn đường & Tư vấn</Text>
+                          </View>
+                          <Text style={styles.destAiLine}>
+                            <Text style={styles.destAiLineStrong}>Giờ đẹp nhất: </Text>
+                            {insight.bestTime}
+                          </Text>
+                          <Text style={styles.destAiLine}>
+                            <Text style={styles.destAiLineStrong}>Chi phí: </Text>
+                            {insight.ticketInfo}
+                          </Text>
+                          <Text style={styles.destAiLine}>
+                            <Text style={styles.destAiLineStrong}>Mẹo AI: </Text>
+                            {insight.aiTip}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              const targetTitle = selectedItem.title;
+                              setSelectedItem(null);
+                              setAiOpen(true);
+                              void sendAiMessage(
+                                `Tư vấn chi tiết lịch trình, đường đi và quán ngon gần ${targetTitle}`,
+                              );
+                            }}
+                            style={({ pressed }) => [styles.destAskAiBtn, pressed && styles.pressed]}
+                          >
+                            <MaterialCommunityIcons name="chat-processing-outline" size={15} color="#082c3a" />
+                            <Text style={styles.destAskAiText}>Hỏi AI lịch trình & quán ngon quanh đây</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    );
+                  })()}
                   <View style={styles.detailTags}>
                     {(selectedItem.facets ?? []).slice(0, 5).map((facet) => (
                       <View key={facetKey(facet)} style={styles.detailTag}>
@@ -1703,13 +1851,25 @@ export default function App() {
                 )}
                 <Pressable
                   accessibilityRole="link"
-                  onPress={() => void openWebsite(selectedItem.href)}
+                  onPress={() => {
+                    if (selectedItem.category === 'destination') {
+                      const fallbackPlace = mapPlaces.find((p) => p.id === selectedItem.id);
+                      const coords = selectedItem.coordinates ?? fallbackPlace?.coordinates;
+                      if (coords) {
+                        openDirectionsTo(coords[1], coords[0]);
+                        return;
+                      }
+                    }
+                    void openWebsite(selectedItem.href);
+                  }}
                   style={({ pressed }) => [styles.bookButton, pressed && styles.pressed]}
                 >
                   <Text style={styles.bookButtonText}>
                     {selectedItem.category === 'tour'
                       ? 'Đặt tour'
-                      : itemDetailActionLabel(selectedItem.category, selectedItem.href)}
+                      : selectedItem.category === 'destination'
+                        ? 'Dẫn đường từ vị trí của tôi'
+                        : itemDetailActionLabel(selectedItem.category, selectedItem.href)}
                   </Text>
                   <Text style={styles.bookButtonArrow}>→</Text>
                 </Pressable>
@@ -4946,6 +5106,111 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   aiBubbleTextBold: {
+    fontWeight: '800',
+  },
+  destAiCard: {
+    marginTop: 14,
+    gap: 10,
+  },
+  destAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#f2f8f6',
+    borderWidth: 1,
+    borderColor: '#d1e6df',
+  },
+  destAddressCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  destAddressLabel: {
+    color: '#176f68',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  destAddressValue: {
+    color: '#173b49',
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  destCoordsValue: {
+    color: '#5c7a7e',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  destGpsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#e7f5f1',
+    borderWidth: 1,
+    borderColor: '#bfe0d6',
+  },
+  destGpsText: {
+    flex: 1,
+    color: '#135f59',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  destGpsStrong: {
+    fontWeight: '800',
+    color: '#082c3a',
+  },
+  destGpsAction: {
+    color: '#087e78',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  destAiBox: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#f7fbfa',
+    borderWidth: 1,
+    borderColor: '#cde4dc',
+    gap: 6,
+  },
+  destAiHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  destAiTitle: {
+    color: '#082c3a',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  destAiLine: {
+    color: '#34535c',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  destAiLineStrong: {
+    fontWeight: '800',
+    color: '#173b49',
+  },
+  destAskAiBtn: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: '#82dcca',
+  },
+  destAskAiText: {
+    color: '#082c3a',
+    fontSize: 12,
     fontWeight: '800',
   },
   aiTypingBubble: {
