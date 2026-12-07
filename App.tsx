@@ -13,6 +13,7 @@ import {
   ImageBackground,
   Linking,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -38,10 +39,83 @@ import {
 } from './catalog';
 import { fetchLiveCatalog } from './catalog-api';
 
-type Screen = 'home' | 'browse' | 'search' | 'saved';
+type Screen = 'home' | 'browse' | 'map' | 'search' | 'saved';
 type BookingKind = 'tour';
 type SortOrder = 'recommended' | 'recent' | 'name-asc' | 'price-asc' | 'price-desc';
 type MaterialIconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+type MapPlace = {
+  id: string;
+  name: string;
+  category: 'Thiên nhiên' | 'Văn hóa';
+  area: string;
+  description: string;
+  coordinates: [number, number];
+  image?: string;
+};
+
+const VR360_MAP_URL = 'https://vr360.com.vn/projects/ban-do-so-du-lich-daklak/';
+
+const mapPlaces: MapPlace[] = [
+  {
+    id: 'center',
+    name: 'Quảng trường 10/3',
+    category: 'Văn hóa',
+    area: 'Buôn Ma Thuột',
+    description:
+      'Không gian sinh hoạt cộng đồng ở trung tâm Buôn Ma Thuột, thuận tiện để bắt đầu hành trình khám phá thành phố.',
+    coordinates: [108.0382, 12.6667],
+  },
+  {
+    id: 'draynur',
+    name: 'Thác Dray Nur',
+    category: 'Thiên nhiên',
+    area: 'Krông Ana',
+    description:
+      'Thắng cảnh thác nước nổi bật trên dòng Sêrêpốk, với không gian thiên nhiên đặc trưng của Tây Nguyên.',
+    coordinates: [108.062, 12.493],
+    image:
+      'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
+  },
+  {
+    id: 'lak',
+    name: 'Hồ Lắk',
+    category: 'Thiên nhiên',
+    area: 'Liên Sơn, Lắk',
+    description:
+      'Hồ nước ngọt tự nhiên nổi tiếng, gắn với cảnh quan núi rừng và đời sống văn hóa của cộng đồng địa phương.',
+    coordinates: [108.177, 12.443],
+    image:
+      'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
+  },
+  {
+    id: 'buondon',
+    name: 'Buôn Đôn',
+    category: 'Văn hóa',
+    area: 'Buôn Đôn',
+    description:
+      'Vùng đất giàu bản sắc văn hóa các dân tộc Tây Nguyên, gắn với cảnh quan sông Sêrêpốk và du lịch cộng đồng.',
+    coordinates: [107.72, 12.876],
+  },
+  {
+    id: 'coffeemuseum',
+    name: 'Bảo tàng Thế giới Cà phê',
+    category: 'Văn hóa',
+    area: 'Buôn Ma Thuột',
+    description:
+      'Không gian trưng bày và trải nghiệm văn hóa cà phê, một dấu ấn đặc trưng của Buôn Ma Thuột.',
+    coordinates: [108.044, 12.657],
+  },
+  {
+    id: 'yokdon',
+    name: 'Vườn quốc gia Yok Đôn',
+    category: 'Thiên nhiên',
+    area: 'Buôn Đôn',
+    description:
+      'Khu bảo tồn thiên nhiên có hệ sinh thái rừng khộp đặc trưng, phù hợp cho hoạt động tìm hiểu thiên nhiên.',
+    coordinates: [107.72, 12.91],
+  },
+];
 
 const categoryLabels: Record<CatalogCategory, string> = {
   destination: 'Điểm đến',
@@ -264,6 +338,10 @@ export default function App() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [minStars, setMinStars] = useState(0);
+  const [mapEmbedOpen, setMapEmbedOpen] = useState(false);
+  const [mapEmbedError, setMapEmbedError] = useState(false);
+  const [mapCategoryFilter, setMapCategoryFilter] = useState<'Tất cả' | 'Thiên nhiên' | 'Văn hóa'>('Tất cả');
+  const [selectedMapPlaceId, setSelectedMapPlaceId] = useState<string>('draynur');
   const scrollRef = useRef<ScrollViewInstance>(null);
   const lastSyncErrorRef = useRef<string | null>(null);
 
@@ -808,6 +886,229 @@ export default function App() {
     );
   };
 
+  const openInteractiveMap = () => {
+    if (Platform.OS === 'web') {
+      setMapEmbedError(false);
+      setMapEmbedOpen(true);
+      return;
+    }
+    void openWebsite(VR360_MAP_URL);
+  };
+
+  const renderMap = () => {
+    const filteredMapPlaces =
+      mapCategoryFilter === 'Tất cả'
+        ? mapPlaces
+        : mapPlaces.filter((place) => place.category === mapCategoryFilter);
+    const activePlace =
+      filteredMapPlaces.find((place) => place.id === selectedMapPlaceId) ??
+      filteredMapPlaces[0] ??
+      mapPlaces[0];
+
+    return (
+      <View style={styles.mapScreenWrap}>
+        <View style={styles.mapWelcomeCard}>
+          <View style={styles.mapWelcomeGlowTop} />
+          <View style={styles.mapWelcomeGlowBottom} />
+
+          <View style={styles.mapWelcomeTopbar}>
+            <Text style={styles.mapWelcomeBrand}>DAKLAK TOURISM</Text>
+            <Text style={styles.mapWelcomeTag}>EXPLORE · EXPERIENCE · CONNECT</Text>
+          </View>
+
+          <View style={styles.mapEyebrowRow}>
+            <View style={styles.mapEyebrowLine} />
+            <Text style={styles.mapEyebrowText}>HÀNH TRÌNH KHÁM PHÁ TÂY NGUYÊN</Text>
+          </View>
+
+          <Text style={styles.mapWelcomeTitle}>
+            Chạm vào vẻ đẹp{'\n'}
+            <Text style={styles.mapWelcomeTitleAccent}>Đắk Lắk</Text>
+          </Text>
+
+          <Text style={styles.mapWelcomeCopy}>
+            Khám phá những điểm đến thiên nhiên, văn hóa và dấu ấn đặc trưng của vùng đất Tây Nguyên qua bản đồ du lịch tương tác.
+          </Text>
+
+          <View style={styles.mapVisualStage}>
+            <View style={styles.mapOrbitOuter} />
+            <View style={styles.mapOrbitInner} />
+            <View style={styles.mapGlobe}>
+              <View style={styles.mapGlobeContinentOne} />
+              <View style={styles.mapGlobeContinentTwo} />
+              <View style={styles.mapGlobeHighlight} />
+            </View>
+
+            <View style={[styles.mapFloatingCard, styles.mapFloatingCardTop]}>
+              <Image
+                source={{ uri: mapPlaces[1].image }}
+                style={styles.mapFloatingThumb}
+                resizeMode="cover"
+              />
+              <View style={styles.mapFloatingCopy}>
+                <Text style={styles.mapFloatingLabel}>THIÊN NHIÊN</Text>
+                <Text style={styles.mapFloatingTitle}>Thác Dray Nur</Text>
+              </View>
+            </View>
+
+            <View style={[styles.mapFloatingCard, styles.mapFloatingCardBottom]}>
+              <Image
+                source={{ uri: mapPlaces[2].image }}
+                style={styles.mapFloatingThumb}
+                resizeMode="cover"
+              />
+              <View style={styles.mapFloatingCopy}>
+                <Text style={styles.mapFloatingLabel}>KHÁM PHÁ</Text>
+                <Text style={styles.mapFloatingTitle}>Hồ Lắk</Text>
+              </View>
+            </View>
+
+            <Text style={styles.mapCoordinateStamp}>
+              12°40&apos;00&quot;N{'\n'}108°02&apos;00&quot;E
+            </Text>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Khám phá ngay bản đồ 3D Đắk Lắk"
+            onPress={openInteractiveMap}
+            style={({ pressed }) => [styles.mapStartButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.mapStartButtonText}>Khám phá ngay</Text>
+            <View style={styles.mapStartButtonArrow}>
+              <Text style={styles.mapStartButtonArrowText}>→</Text>
+            </View>
+          </Pressable>
+
+          <View style={styles.mapMetaRow}>
+            <Text style={styles.mapMetaText}>06 ĐIỂM ĐẾN GỢI Ý</Text>
+            <View style={styles.mapMetaLine} />
+            <Text style={styles.mapMetaText}>BẢN ĐỒ TƯƠNG TÁC 3D</Text>
+          </View>
+        </View>
+
+        <View style={styles.mapExplorerCard}>
+          <View style={styles.mapExplorerHeader}>
+            <View>
+              <Text style={styles.mapExplorerKicker}>BẢN ĐỒ SỐ DU LỊCH</Text>
+              <Text style={styles.mapExplorerTitle}>Điểm đến gợi ý tại Đắk Lắk</Text>
+            </View>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void openWebsite(VR360_MAP_URL)}
+              style={({ pressed }) => [styles.mapExternalChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.mapExternalChipText}>VR360 ↗</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.mapFilterRow}>
+            {(['Tất cả', 'Thiên nhiên', 'Văn hóa'] as const).map((filterLabel) => {
+              const active = mapCategoryFilter === filterLabel;
+              return (
+                <Pressable
+                  key={filterLabel}
+                  accessibilityRole="button"
+                  onPress={() => setMapCategoryFilter(filterLabel)}
+                  style={[styles.mapFilterPill, active && styles.mapFilterPillActive]}
+                >
+                  <Text
+                    style={[
+                      styles.mapFilterPillText,
+                      active && styles.mapFilterPillTextActive,
+                    ]}
+                  >
+                    {filterLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.mapPlaceList}>
+            {filteredMapPlaces.map((place, index) => {
+              const active = activePlace.id === place.id;
+              return (
+                <Pressable
+                  key={place.id}
+                  accessibilityRole="button"
+                  onPress={() => setSelectedMapPlaceId(place.id)}
+                  style={({ pressed }) => [
+                    styles.mapPlaceRow,
+                    active && styles.mapPlaceRowActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.mapPlaceIndex,
+                      active && styles.mapPlaceIndexActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.mapPlaceIndexText,
+                        active && styles.mapPlaceIndexTextActive,
+                      ]}
+                    >
+                      0{index + 1}
+                    </Text>
+                  </View>
+                  <View style={styles.mapPlaceCopy}>
+                    <Text style={styles.mapPlaceMeta}>
+                      {place.category.toUpperCase()} · {place.area.toUpperCase()}
+                    </Text>
+                    <Text style={styles.mapPlaceName}>{place.name}</Text>
+                  </View>
+                  <Text style={styles.mapPlaceArrow}>{active ? '●' : '›'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {activePlace && (
+            <View style={styles.mapSelectedCard}>
+              <View style={styles.mapSelectedTop}>
+                <Text style={styles.mapSelectedBadge}>
+                  {activePlace.category} · {activePlace.area}
+                </Text>
+                <Text style={styles.mapSelectedCoords}>
+                  {activePlace.coordinates[1].toFixed(4)}°N,{' '}
+                  {activePlace.coordinates[0].toFixed(4)}°E
+                </Text>
+              </View>
+              <Text style={styles.mapSelectedName}>{activePlace.name}</Text>
+              <Text style={styles.mapSelectedDesc}>{activePlace.description}</Text>
+
+              <View style={styles.mapSelectedActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={openInteractiveMap}
+                  style={({ pressed }) => [styles.mapActionPrimary, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="cube-scan" size={16} color="#082c3a" />
+                  <Text style={styles.mapActionPrimaryText}>Mở bản đồ 3D VR360</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() =>
+                    void openWebsite(
+                      `https://www.google.com/maps/search/?api=1&query=${activePlace.coordinates[1]},${activePlace.coordinates[0]}`,
+                    )
+                  }
+                  style={({ pressed }) => [styles.mapActionSecondary, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="map-marker-radius-outline" size={16} color="#176f68" />
+                  <Text style={styles.mapActionSecondaryText}>Google Maps ↗</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  };
+
   if (width > 720) {
     return (
       <SafeAreaView style={styles.mobileOnlyScreen}>
@@ -849,6 +1150,7 @@ export default function App() {
             <View style={styles.desktopNav}>
               <HeaderLink label="Trang chủ" active={screen === 'home'} onPress={() => setScreen('home')} />
               <HeaderLink label="Điểm đến" active={screen === 'browse' && category === 'destination'} onPress={() => openCategory('destination')} />
+              <HeaderLink label="Bản đồ" active={screen === 'map'} onPress={() => setScreen('map')} />
               <HeaderLink label="Lưu trú" active={screen === 'browse' && category === 'hotel'} onPress={() => openCategory('hotel')} />
               <HeaderLink label="Tours" active={screen === 'browse' && category === 'tour'} onPress={() => openCategory('tour')} />
               <HeaderLink label="Dịch vụ" active={screen === 'browse' && category === 'service'} onPress={() => openCategory('service')} />
@@ -880,7 +1182,7 @@ export default function App() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {screen === 'home' ? renderHome() : renderListing()}
+          {screen === 'home' ? renderHome() : screen === 'map' ? renderMap() : renderListing()}
           <View style={styles.footer}>
             <Image
               source={{
@@ -932,6 +1234,12 @@ export default function App() {
               label="Điểm đến"
               active={screen === 'browse' && category === 'destination'}
               onPress={() => openCategory('destination')}
+            />
+            <NavigationButton
+              icon={screen === 'map' ? 'map' : 'map-outline'}
+              label="Bản đồ"
+              active={screen === 'map'}
+              onPress={() => setScreen('map')}
             />
             <NavigationButton
               icon={screen === 'saved' ? 'heart' : 'heart-outline'}
@@ -1064,6 +1372,69 @@ export default function App() {
                   <Text style={styles.bookButtonArrow}>→</Text>
                 </Pressable>
               </View>
+            </View>
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={mapEmbedOpen && Platform.OS === 'web'}
+        animationType="fade"
+        transparent={false}
+        onRequestClose={() => setMapEmbedOpen(false)}
+      >
+        <View style={styles.vr360EmbedScreen}>
+          {Platform.OS === 'web' && (
+            <iframe
+              src={VR360_MAP_URL}
+              title="Bản đồ số du lịch tỉnh Đắk Lắk - VR360"
+              allow="fullscreen; geolocation; accelerometer; gyroscope; magnetometer"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              onError={() => setMapEmbedError(true)}
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 0,
+                display: 'block',
+                backgroundColor: '#071d2c',
+              }}
+            />
+          )}
+
+          <View style={styles.vr360TopControls}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setMapEmbedOpen(false)}
+              style={({ pressed }) => [styles.vr360ReturnButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.vr360ReturnButtonText}>← Quay lại</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void openWebsite(VR360_MAP_URL)}
+              style={({ pressed }) => [styles.vr360ExternalButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.vr360ExternalButtonText}>Mở tab mới ↗</Text>
+            </Pressable>
+          </View>
+
+          {mapEmbedError && (
+            <View style={styles.vr360FallbackCard}>
+              <Text style={styles.vr360FallbackTitle}>
+                Không thể nhúng trực tiếp website VR360.
+              </Text>
+              <Text style={styles.vr360FallbackCopy}>
+                Website mẫu có thể đang giới hạn hiển thị trong iframe. Mở trải nghiệm gốc trong tab mới để xem đầy đủ.
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => void openWebsite(VR360_MAP_URL)}
+                style={({ pressed }) => [styles.vr360FallbackAction, pressed && styles.pressed]}
+              >
+                <Text style={styles.vr360FallbackActionText}>Mở bản đồ VR360 ↗</Text>
+              </Pressable>
             </View>
           )}
         </View>
@@ -3481,7 +3852,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   navigationIconWrap: {
-    minWidth: 54,
+    minWidth: 46,
     height: 30,
     alignItems: 'center',
     justifyContent: 'center',
@@ -3531,5 +3902,548 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.82,
+  },
+  mapScreenWrap: {
+    gap: 16,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  mapWelcomeCard: {
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: 20,
+    padding: 20,
+    backgroundColor: '#071f36',
+    borderWidth: 1,
+    borderColor: 'rgba(155, 227, 215, 0.2)',
+    shadowColor: '#04121f',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.28,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  mapWelcomeGlowTop: {
+    position: 'absolute',
+    top: -60,
+    right: -40,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(23, 108, 131, 0.55)',
+  },
+  mapWelcomeGlowBottom: {
+    position: 'absolute',
+    bottom: -70,
+    left: -50,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(10, 145, 160, 0.24)',
+  },
+  mapWelcomeTopbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    marginBottom: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  mapWelcomeBrand: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.8,
+  },
+  mapWelcomeTag: {
+    color: '#b2d2d9',
+    fontSize: 8,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  mapEyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+  },
+  mapEyebrowLine: {
+    width: 22,
+    height: 1.5,
+    backgroundColor: '#9be3d7',
+  },
+  mapEyebrowText: {
+    color: '#9be3d7',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 2,
+  },
+  mapWelcomeTitle: {
+    color: '#ffffff',
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    marginBottom: 12,
+  },
+  mapWelcomeTitleAccent: {
+    color: '#9be3d7',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontStyle: 'italic',
+  },
+  mapWelcomeCopy: {
+    color: '#c1d8de',
+    fontSize: 13.5,
+    lineHeight: 22,
+    marginBottom: 20,
+  },
+  mapVisualStage: {
+    height: 220,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    position: 'relative',
+  },
+  mapOrbitOuter: {
+    position: 'absolute',
+    width: 260,
+    height: 98,
+    borderRadius: 130,
+    borderWidth: 1,
+    borderColor: 'rgba(168, 232, 220, 0.34)',
+    transform: [{ rotate: '-22deg' }],
+  },
+  mapOrbitInner: {
+    position: 'absolute',
+    width: 230,
+    height: 145,
+    borderRadius: 115,
+    borderWidth: 1,
+    borderColor: 'rgba(168, 232, 220, 0.18)',
+    transform: [{ rotate: '52deg' }],
+  },
+  mapGlobe: {
+    width: 158,
+    height: 158,
+    borderRadius: 79,
+    backgroundColor: '#146078',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 255, 241, 0.28)',
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#58c4bd',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+  },
+  mapGlobeContinentOne: {
+    position: 'absolute',
+    top: 24,
+    left: 24,
+    width: 58,
+    height: 46,
+    borderRadius: 24,
+    backgroundColor: 'rgba(168, 200, 140, 0.52)',
+    transform: [{ rotate: '-18deg' }],
+  },
+  mapGlobeContinentTwo: {
+    position: 'absolute',
+    bottom: 26,
+    right: 22,
+    width: 66,
+    height: 54,
+    borderRadius: 28,
+    backgroundColor: 'rgba(210, 214, 155, 0.44)',
+    transform: [{ rotate: '14deg' }],
+  },
+  mapGlobeHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 79,
+    borderWidth: 14,
+    borderColor: 'rgba(9, 45, 77, 0.35)',
+  },
+  mapFloatingCard: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: '#f5f7f1',
+    shadowColor: '#001421',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  mapFloatingCardTop: {
+    top: 10,
+    right: 0,
+    transform: [{ rotate: '4deg' }],
+  },
+  mapFloatingCardBottom: {
+    bottom: 12,
+    left: 0,
+    transform: [{ rotate: '-4deg' }],
+  },
+  mapFloatingThumb: {
+    width: 44,
+    height: 40,
+    borderRadius: 5,
+    backgroundColor: '#cfe0da',
+  },
+  mapFloatingCopy: {
+    paddingRight: 4,
+  },
+  mapFloatingLabel: {
+    color: '#52847f',
+    fontSize: 8,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+  },
+  mapFloatingTitle: {
+    marginTop: 2,
+    color: '#163c4a',
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 12,
+  },
+  mapCoordinateStamp: {
+    position: 'absolute',
+    right: 4,
+    bottom: 6,
+    color: '#a8d8d2',
+    fontSize: 8,
+    lineHeight: 13,
+    letterSpacing: 0.9,
+    textAlign: 'right',
+  },
+  mapStartButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 54,
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#82dcca',
+    borderWidth: 1,
+    borderColor: 'rgba(190, 255, 240, 0.72)',
+    shadowColor: '#47beab',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.32,
+    shadowRadius: 16,
+    elevation: 5,
+  },
+  mapStartButtonText: {
+    color: '#082c3a',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  mapStartButtonArrow: {
+    width: 38,
+    height: 38,
+    borderRadius: 7,
+    backgroundColor: '#0b4050',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapStartButtonArrowText: {
+    color: '#d7fff4',
+    fontSize: 19,
+    fontWeight: '700',
+  },
+  mapMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+  },
+  mapMetaText: {
+    color: '#83aeb9',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+  },
+  mapMetaLine: {
+    width: 20,
+    height: 1,
+    backgroundColor: '#527b89',
+  },
+  mapExplorerCard: {
+    borderRadius: 18,
+    padding: 16,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e4ebe6',
+    gap: 12,
+  },
+  mapExplorerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  mapExplorerKicker: {
+    color: '#187c70',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+  },
+  mapExplorerTitle: {
+    marginTop: 2,
+    color: '#173b49',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  mapExternalChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#eaf2ed',
+  },
+  mapExternalChipText: {
+    color: '#176f68',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  mapFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mapFilterPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: '#f2f6f3',
+    borderWidth: 1,
+    borderColor: '#dde7e1',
+  },
+  mapFilterPillActive: {
+    backgroundColor: '#176f68',
+    borderColor: '#176f68',
+  },
+  mapFilterPillText: {
+    color: '#46615d',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  mapFilterPillTextActive: {
+    color: '#ffffff',
+  },
+  mapPlaceList: {
+    gap: 8,
+  },
+  mapPlaceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#f7faf8',
+    borderWidth: 1,
+    borderColor: '#e6eeea',
+  },
+  mapPlaceRowActive: {
+    backgroundColor: '#edf6f3',
+    borderColor: '#178477',
+  },
+  mapPlaceIndex: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: '#e6f1ec',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapPlaceIndexActive: {
+    backgroundColor: '#176f68',
+  },
+  mapPlaceIndexText: {
+    color: '#357e73',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  mapPlaceIndexTextActive: {
+    color: '#ffffff',
+  },
+  mapPlaceCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  mapPlaceMeta: {
+    color: '#6d8b87',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  mapPlaceName: {
+    marginTop: 2,
+    color: '#173b49',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  mapPlaceArrow: {
+    color: '#178477',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  mapSelectedCard: {
+    marginTop: 4,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#f4f8f6',
+    borderWidth: 1,
+    borderColor: '#d7e6df',
+  },
+  mapSelectedTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mapSelectedBadge: {
+    color: '#187c70',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  mapSelectedCoords: {
+    color: '#6d8b87',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  mapSelectedName: {
+    marginTop: 6,
+    color: '#173b49',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  mapSelectedDesc: {
+    marginTop: 6,
+    color: '#576f73',
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+  mapSelectedActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  mapActionPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: '#82dcca',
+  },
+  mapActionPrimaryText: {
+    color: '#082c3a',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  mapActionSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cde0d8',
+  },
+  mapActionSecondaryText: {
+    color: '#176f68',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  vr360EmbedScreen: {
+    flex: 1,
+    backgroundColor: '#071d2c',
+    position: 'relative',
+  },
+  vr360TopControls: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 10,
+  },
+  vr360ReturnButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(8, 44, 61, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+  },
+  vr360ReturnButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  vr360ExternalButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(8, 44, 61, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(155, 227, 215, 0.45)',
+  },
+  vr360ExternalButtonText: {
+    color: '#9be3d7',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  vr360FallbackCard: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    top: '35%',
+    padding: 22,
+    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 24,
+  },
+  vr360FallbackTitle: {
+    color: '#183847',
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  vr360FallbackCopy: {
+    color: '#60747c',
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  vr360FallbackAction: {
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 8,
+    backgroundColor: '#087e78',
+  },
+  vr360FallbackActionText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
