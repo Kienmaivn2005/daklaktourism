@@ -87,8 +87,7 @@ const mapPlaces: MapPlace[] = [
       'Thắng cảnh thác nước nổi bật trên dòng Sêrêpốk, với không gian thiên nhiên đặc trưng của Tây Nguyên.',
     address: 'Xã Ea Na, Huyện Krông Ana, Đắk Lắk',
     coordinates: [107.8897, 12.5419],
-    image:
-      'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/9/9b/Draynur_falls.jpg',
   },
   {
     id: 'lak',
@@ -99,8 +98,7 @@ const mapPlaces: MapPlace[] = [
       'Hồ nước ngọt tự nhiên nổi tiếng, gắn với cảnh quan núi rừng và đời sống văn hóa của cộng đồng địa phương.',
     address: 'Thị trấn Liên Sơn, Huyện Lắk, Đắk Lắk',
     coordinates: [108.18, 12.4225],
-    image:
-      'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/9/9a/Lak_Lake.jpg',
   },
   {
     id: 'buondon',

@@ -48,7 +48,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'center',
     title: 'Quảng trường 10/3',
-    image: `${site}/wp-content/uploads/2022/05/snapedit_1753085288737-1-900x600.jpeg`,
+    image: 'https://upload.wikimedia.org/wikipedia/commons/2/2e/Bu%C3%B4n_Ma_Thu%E1%BB%99t_city_square.jpg',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.6829,108.0476&travelmode=driving',
     category: 'destination',
     address: 'Đường Trường Chinh, P. Thắng Lợi, TP. Buôn Ma Thuột, Tỉnh Đắk Lắk',
@@ -59,7 +59,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'draynur',
     title: 'Thác Dray Nur',
-    image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=85',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/9/9b/Draynur_falls.jpg',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.5419,107.8897&travelmode=driving',
     category: 'destination',
     address: 'Thôn Kuốp, Xã Ea Na, Huyện Krông Ana, Tỉnh Đắk Lắk',
@@ -70,7 +70,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'lak',
     title: 'Hồ Lắk',
-    image: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/9/9a/Lak_Lake.jpg',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.4225,108.18&travelmode=driving',
     category: 'destination',
     address: 'Thị trấn Liên Sơn, Huyện Lắk, Tỉnh Đắk Lắk',
@@ -81,7 +81,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'buondon',
     title: 'Buôn Đôn',
-    image: `${site}/wp-content/uploads/2022/05/3.5.Co_Thon_-_buon_lang_trong_th-900x600.jpg`,
+    image: 'https://upload.wikimedia.org/wikipedia/commons/1/1b/Srepok_Ban_Don.JPG',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.8802,107.7911&travelmode=driving',
     category: 'destination',
     address: 'Buôn Trí A, Xã Krông Na, Huyện Buôn Đôn, Tỉnh Đắk Lắk',
@@ -92,7 +92,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'coffeemuseum',
     title: 'Bảo tàng Thế giới Cà phê',
-    image: `${site}/wp-content/uploads/2022/05/Tour-du-lich-daklaktourism-2-1-900x600.jpg`,
+    image: 'https://baotangthegioicaphe.com/Data/Sites/1/media/home-ft-image.jpeg',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.691,108.0447&travelmode=driving',
     category: 'destination',
     address: 'Đường Nguyễn Đình Chiểu, P. Tân Lợi, TP. Buôn Ma Thuột, Tỉnh Đắk Lắk',
@@ -103,7 +103,7 @@ export const destinations: CatalogItem[] = [
   {
     id: 'yokdon',
     title: 'Vườn quốc gia Yok Đôn',
-    image: `${site}/wp-content/uploads/2022/05/ho-lak-900x600.jpg`,
+    image: 'https://upload.wikimedia.org/wikipedia/commons/8/8b/Yokdon7.JPG',
     href: 'https://www.google.com/maps/dir/?api=1&destination=12.8038,107.6707&travelmode=driving',
     category: 'destination',
     address: 'Xã Krông Na, Huyện Buôn Đôn, Tỉnh Đắk Lắk',
